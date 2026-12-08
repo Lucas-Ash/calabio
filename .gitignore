@@ -28,3 +28,7 @@ data/runs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Reference literature PDFs (kept local, never committed)
+*.pdf
+
