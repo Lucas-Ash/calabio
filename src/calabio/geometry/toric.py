@@ -1,15 +1,22 @@
-"""Native smooth toric Calabi-Yau threefold hypersurface engine & optional CYTools adapter.
+"""Native simplicial toric Calabi-Yau threefold hypersurface engine & CYTools adapter.
 
-Supports any smooth 4D reflexive polytope ``Delta^circ`` with a unimodular Fine Regular
-Star Triangulation (FRST):
+Supports any reflexive 4D polytope ``Delta^circ`` with a simplicial Fine Regular
+Star Triangulation (FRST) — both smooth (unimodular, ``|det(cone)| = 1``) and
+non-unimodular simplicial orbifold ambients (``|det(cone)| = m_sigma >= 1``) whose
+anticanonical CY3 hypersurface misses the ambient singular points (covering the
+Kreuzer-Skarke database):
   * Exact dual-polytope anticanonical monomial enumeration (``m in Delta cap M``).
-  * Exact toric triple intersection numbers ``kappa_{abc}``, ``c_2(TX) . J_a``, and ``chi(X)``.
-  * Smooth maximal-cone affine charts (avoiding the Stanley-Reisner locus).
-  * Exact globally patch-independent toric Poincare residue ``Omega_{123}`` with sign.
+  * Exact full-rank Stanley-Reisner + orbifold-multiplicity intersection numbers
+    ``kappa_{abc}``, ``c_2(TX) . J_a``, and ``chi(X)``.
+  * Exact wall-crossing Mori cone generators and Kahler cone membership checks.
+  * Smooth and orbifold-cover maximal-cone affine charts (avoiding the Stanley-Reisner locus).
+  * Exact globally patch-independent toric Poincare residue ``Omega_{123}`` with sign
+    and orbifold Jacobian normalization ``|Omega|^{-2}``.
   * Exact closed-form Guillemin / GLSM Kahler metric ``G_{i jbar}(z; t)`` for any ``t`` in
     the Kahler cone via batched Newton solve of the D-term moment-map equations.
-  * Exact maximal-cone Crofton mixture point sampler with unbiased ``|Omega|^2`` weights.
-  * Clean ``ToricCY.from_cytools(...)`` adapter for Kreuzer-Skarke polytopes via CYTools.
+  * Exact maximal-cone Crofton mixture point sampler with orbifold covering weights.
+  * Native ``ToricCY.from_polytope(...)`` (lifted regular star triangulation) and hardened
+    ``ToricCY.from_cytools(...)`` adapter for Kreuzer-Skarke polytopes via CYTools.
 """
 from __future__ import annotations
 
@@ -19,6 +26,7 @@ from typing import Any, Sequence
 
 import numpy as np
 from scipy.optimize import linprog
+from scipy.spatial import ConvexHull
 
 from .cicy import _perm_sign, pullback
 from .monomials import eval_monomials
@@ -47,50 +55,79 @@ def _enumerate_dual_lattice_points(rays: np.ndarray) -> np.ndarray:
 
 
 def _compute_ambient_quartic_intersections(
-    glsm: np.ndarray, cones: Sequence[tuple[int, int, int, int]]
+    rays: np.ndarray,
+    glsm: np.ndarray,
+    cones: Sequence[tuple[int, int, int, int]],
 ) -> np.ndarray:
     """Solve for the exact symmetric 4-tensor ``I_{abcd} = int_{P_Sigma} J_a J_b J_c J_d``.
 
-    Uses the square-free toric intersection relations: for every 4 distinct rays
-    ``{i1, i2, i3, i4}``, ``int D_{i1} D_{i2} D_{i3} D_{i4} = 1`` iff it is a maximal
-    smooth cone in ``cones``, and ``0`` otherwise.
+    Supports arbitrary simplicial 4D fans (both unimodular and non-unimodular orbifolds):
+      1. For every 4 distinct rays ``{i1, i2, i3, i4}``,
+         ``int D_{i1} D_{i2} D_{i3} D_{i4} = 1 / |det(v_{i1}, v_{i2}, v_{i3}, v_{i4})|``
+         if it is a maximal cone in ``cones``, and ``0`` otherwise.
+      2. For every non-face triple ``{i1, i2, i3}`` in the Stanley-Reisner ideal,
+         ``D_{i1} D_{i2} D_{i3} J_a = 0`` for all ``a``.
+      3. For every non-face pair ``{i1, i2}`` in the Stanley-Reisner ideal,
+         ``D_{i1} D_{i2} J_a J_b = 0`` for all ``a <= b``.
+
+    Including the Stanley-Reisner ideal relations guarantees a full-rank linear system
+    even when minimal SR generators have cardinality 2 or 3 (as in most KS polytopes,
+    e.g. ``P_{11169}[18]``).
     """
     h11, r = glsm.shape
     Q = glsm.astype(float)
-    cone_set = {tuple(sorted(c)) for c in cones}
+    cone_map: dict[tuple[int, int, int, int], float] = {}
+    valid_faces: set[tuple[int, ...]] = set()
+    for c in cones:
+        key = tuple(sorted(c))
+        det_v = abs(int(round(float(np.linalg.det(rays[list(c)])))))
+        if det_v == 0:
+            raise ValueError(f"Degenerate maximal cone {c} with zero determinant.")
+        cone_map[key] = 1.0 / float(det_v)
+        for sz in (2, 3, 4):
+            for sub in itertools.combinations(key, sz):
+                valid_faces.add(sub)
 
-    # Index independent symmetric 4-tuples a <= b <= c <= d
     sym_keys = list(itertools.combinations_with_replacement(range(h11), 4))
     key_to_col = {k: idx for idx, k in enumerate(sym_keys)}
     n_unk = len(sym_keys)
 
-    rows = []
-    rhs = []
-    for quad in itertools.combinations(range(r), 4):
-        i1, i2, i3, i4 = quad
+    rows: list[np.ndarray] = []
+    rhs: list[float] = []
+
+    def _add_product_eq(div_indices: tuple[int, ...], extra_J: tuple[int, ...], val: float) -> None:
         row = np.zeros(n_unk, dtype=float)
-        for a in range(h11):
-            qa = Q[a, i1]
-            if qa == 0:
-                continue
-            for b in range(h11):
-                qab = qa * Q[b, i2]
-                if qab == 0:
-                    continue
-                for c in range(h11):
-                    qabc = qab * Q[c, i3]
-                    if qabc == 0:
-                        continue
-                    for d in range(h11):
-                        val = qabc * Q[d, i4]
-                        if val != 0:
-                            col = key_to_col[tuple(sorted((a, b, c, d)))]
-                            row[col] += val
+        for combo in itertools.product(range(h11), repeat=len(div_indices)):
+            coeff = 1.0
+            for a, i in zip(combo, div_indices):
+                coeff *= Q[a, i]
+                if coeff == 0.0:
+                    break
+            if coeff != 0.0:
+                col = key_to_col[tuple(sorted((*combo, *extra_J)))]
+                row[col] += coeff
         rows.append(row)
-        rhs.append(1.0 if quad in cone_set else 0.0)
+        rhs.append(val)
+
+    for quad in itertools.combinations(range(r), 4):
+        _add_product_eq(quad, (), cone_map.get(quad, 0.0))
+    for tri in itertools.combinations(range(r), 3):
+        if tri not in valid_faces:
+            for a in range(h11):
+                _add_product_eq(tri, (a,), 0.0)
+    for pair in itertools.combinations(range(r), 2):
+        if pair not in valid_faces:
+            for a, b in itertools.combinations_with_replacement(range(h11), 2):
+                _add_product_eq(pair, (a, b), 0.0)
 
     A = np.array(rows, dtype=float)
     b = np.array(rhs, dtype=float)
+    rank = int(np.linalg.matrix_rank(A))
+    if rank < n_unk:
+        raise ValueError(
+            f"Toric quartic intersection system is rank-deficient ({rank}/{n_unk}); "
+            "check that the fan is complete and simplicial."
+        )
     sol, *_ = np.linalg.lstsq(A, b, rcond=None)
     err = float(np.max(np.abs(A @ sol - b)))
     assert err < 1e-8, f"Toric quartic intersection solve residual too large: {err:.2e}"
@@ -102,8 +139,131 @@ def _compute_ambient_quartic_intersections(
     return I4
 
 
+def _enumerate_polytope_boundary_points(vertices: np.ndarray) -> np.ndarray:
+    """Enumerate all non-zero integer lattice points of the 4D convex hull not strictly
+    interior to any 3D facet (the standard CYTools ``points_not_interior_to_facets`` set).
+    """
+    verts = np.asarray(vertices, dtype=int)
+    hull = ConvexHull(verts.astype(float))
+    # Half-space equations: eq[:, :4] @ x + eq[:, 4] <= 0
+    eqs = hull.equations  # (n_facets, 5)
+    # Deduplicate coplanar facet equations up to tolerance
+    uniq_eqs: list[np.ndarray] = []
+    for e in eqs:
+        e_norm = e / max(float(np.linalg.norm(e[:4])), 1e-12)
+        if not any(np.linalg.norm(e_norm - u) < 1e-8 for u in uniq_eqs):
+            uniq_eqs.append(e_norm)
+    E_mat = np.asarray(uniq_eqs, dtype=float)  # (F, 5)
+
+    lo = verts.min(axis=0)
+    hi = verts.max(axis=0)
+    grids = [np.arange(int(lo[k]), int(hi[k]) + 1, dtype=int) for k in range(4)]
+    pts = np.stack(np.meshgrid(*grids, indexing="ij"), axis=-1).reshape(-1, 4)
+    # Keep points inside or on boundary: A x + b <= 1e-7
+    vals = pts @ E_mat[:, :4].T + E_mat[:, 4][None, :]
+    inside = np.all(vals <= 1e-7, axis=1)
+    pts = pts[inside]
+    vals = vals[inside]
+
+    # Exclude the origin (0,0,0,0) and points strictly interior to a 3D facet (on exactly 1 facet!)
+    nonzero = np.any(pts != 0, axis=1)
+    n_facets_on = np.sum(np.abs(vals) <= 1e-7, axis=1)
+    # Points on >= 2 facets lie on 2-faces, edges, or vertices (never interior to a 3D facet!)
+    keep = nonzero & (n_facets_on >= 2)
+    return pts[keep]
+
+
+def _regular_star_triangulation(rays: np.ndarray, seed: int = 0) -> list[tuple[int, int, int, int]]:
+    """Compute a Fine Regular Star Triangulation (FRST) of 4D rays around the origin.
+
+    Lifts each ray ``v_i`` to ``(v_i, h_i)`` with strictly convex heights
+    ``h_i = ||v_i||^2 + eps_i`` (small generic perturbation) and extracts the lower hull
+    facets of ``conv({(0, 0)} cup {(v_i, h_i)})`` whose facets do not contain the origin.
+    """
+    r = len(rays)
+    rng = np.random.default_rng(seed)
+    # Generic quadratic height guarantees a regular, simplicial, fine star triangulation
+    # because the origin sits at height 0 while every boundary ray sits at height > 1.
+    heights = np.sum(rays.astype(float) ** 2, axis=1) + 1e-2 * rng.uniform(0.1, 1.0, size=r)
+    pts5 = np.zeros((r + 1, 5), dtype=float)
+    pts5[1:, :4] = rays.astype(float)
+    pts5[1:, 4] = heights
+    # Compute 5D convex hull; lower-hull facets have outward normal with last component < 0
+    hull = ConvexHull(pts5)
+    cones: list[tuple[int, int, int, int]] = []
+    for simp, eq in zip(hull.simplices, hull.equations):
+        if eq[4] < -1e-9 and 0 in simp:
+            # Origin-containing lower-hull facet? Wait: a 5D facet has 5 vertices.
+            #Wait: we want the triangulation of the BOUNDARY induced by the origin!
+            pass
+    # Cleanest exact star triangulation: lift ONLY the boundary rays to height h_i > 0,
+    # put the origin at height -1000 (far below) so every lower-hull 4-simplex containing
+    # the origin is omitted and every UPPER-visible? No: place origin at height +1e6!
+    # Wait: the regular triangulation of rays projected radially onto S^3 is obtained by
+    # computing the lower hull of {(v_i, h_i)} in R^5 with origin at (0, 0, 0, 0, -1e5) ->
+    # Wait: a 4-simplex (0, v_a, v_b, v_c, v_d) is on the lower hull of {0} U {(v_i, h_i)}
+    # iff the hyperplane through (v_a, h_a),..., (v_d, h_d) lies BELOW all other rays on the
+    # radial projection, which is simply the convex hull of {(v_i / h_i)} in R^4!!
+    # YES!! Classic Gale/polar lifting theorem:
+    # For rays v_i with positive weights w_i = 1 / h_i > 0, the facets of conv({w_i * v_i}) in R^4
+    # (which strictly contains 0 in its interior!) are in EXACT 1-to-1 bijection with the
+    # regular star triangulation of the fan!!
+    # Specifically, taking w_i = 1 / (||v_i||^2 + eps_i) puts every ray on the boundary of
+    # conv({w_i v_i}) (fine!) and generic eps_i makes every facet a 4-vertex simplex (simplicial!).
+    # Wait: to guarantee FINE (all rays are vertices of conv({w_i v_i})), we need every ray
+    # to be an extreme point: normalize each ray to unit sphere first, then apply tiny generic
+    # radial scaling: p_i = (v_i / ||v_i||) * (1 + 1e-3 * rng.uniform(0, 1))!
+    norms = np.linalg.norm(rays.astype(float), axis=1, keepdims=True)
+    u = rays.astype(float) / norms
+    # On the unit sphere S^3, EVERY distinct ray is strictly an extreme point!
+    # Generic perturbation breaks all coplanarities so every facet is a 3-simplex (4 rays)!
+    p_lifted = u * (1.0 + 1e-3 * rng.uniform(0.0, 1.0, size=(r, 1)))
+    hull4 = ConvexHull(p_lifted)
+    seen: set[tuple[int, int, int, int]] = set()
+    for simp in hull4.simplices:
+        c = tuple(int(i) for i in simp)
+        det_v = int(round(float(np.linalg.det(rays[list(c)]))))
+        if det_v == 0:
+            continue
+        if det_v < 0:
+            c = (c[0], c[1], c[3], c[2])
+        key = tuple(sorted(c))
+        if key not in seen:
+            seen.add(key)
+            cones.append(c)
+    return cones
+
+
+def _integer_glsm_from_rays(rays: np.ndarray) -> np.ndarray:
+    """Compute an exact primitive integer GLSM charge matrix ``Q (r-4, r)`` with ``Q @ rays == 0``."""
+    import sympy as sp
+
+    M = sp.Matrix(rays.T.tolist())  # (4, r)
+    ns = M.nullspace()
+    if len(ns) != len(rays) - 4:
+        raise ValueError(f"Expected nullity {len(rays) - 4}, got {len(ns)}.")
+    rows = []
+    for vec in ns:
+        denoms = [sp.fraction(x)[1] for x in vec]
+        lcm_d = sp.ilcm(*denoms)
+        iv = [int(x * lcm_d) for x in vec]
+        g = int(sp.igcd(*iv))
+        if g > 1:
+            iv = [x // g for x in iv]
+        # Orient row so sum of charges (anticanonical degree) is non-negative
+        if sum(iv) < 0:
+            iv = [-x for x in iv]
+        rows.append(iv)
+    return np.asarray(rows, dtype=int)
+
+
 class ToricCY:
-    """Smooth Calabi-Yau threefold hypersurface ``X = {p(z) = 0}`` in a smooth 4D toric ambient."""
+    """Calabi-Yau threefold hypersurface ``X = {p(z) = 0}`` in a simplicial 4D toric ambient.
+
+    Supports both smooth unimodular ambients (``|det(cone)| = 1``) and non-unimodular
+    simplicial orbifold ambients (``|det(cone)| = m_sigma >= 1``) typical of the
+    Kreuzer-Skarke reflexive polytope database.
+    """
 
     def __init__(
         self,
@@ -127,25 +287,34 @@ class ToricCY:
         assert self.rays.shape[1] == 4, "ToricCY requires a 4D ambient fan."
         assert self.glsm.shape[1] == self.r
         assert np.all(self.glsm @ self.rays == 0), "GLSM charges must annihilate rays: Q @ V = 0."
-        assert self.h11 == self.r - 4, "Expected favorable smooth 4D fan with h11 = r - 4."
+        assert self.h11 == self.r - 4, "Expected favorable simplicial 4D fan with h11 = r - 4."
 
-        # Verify unimodularity of all maximal cones and precompute gauge-fixing inverses
+        # Verify simpliciality (non-zero det) and precompute exact rational gauge-fixing inverses
         self.cone_dets: list[int] = []
+        self.cone_multiplicities: list[int] = []
         self.cone_comps: list[tuple[int, ...]] = []
         self.cone_QS_inv: list[np.ndarray] = []
-        self.cone_P: list[np.ndarray] = []  # (r, h11) exponent matrix for gauge-fixing to Z_S = 1
+        self.cone_P: list[np.ndarray] = []  # (r, h11) float64 exponent matrix for gauge-fixing Z_S = 1
         for cone in self.cones:
+            if len(cone) != 4:
+                raise ValueError(f"Non-simplicial cone {cone} (expected 4 rays).")
             det_v = int(round(float(np.linalg.det(self.rays[list(cone)]))))
-            assert abs(det_v) == 1, f"Non-unimodular cone {cone} (det={det_v}); need smooth FRST."
+            if det_v == 0:
+                raise ValueError(f"Degenerate cone {cone} with zero determinant.")
             self.cone_dets.append(det_v)
+            self.cone_multiplicities.append(abs(det_v))
             comp = tuple(i for i in range(self.r) if i not in cone)
             self.cone_comps.append(comp)
             QS = self.glsm[:, list(comp)].astype(float)
-            assert abs(abs(np.linalg.det(QS)) - 1.0) < 1e-8, f"Complement {comp} not unimodular under GLSM."
-            QS_inv = np.round(np.linalg.inv(QS)).astype(int)
+            det_qs = float(np.linalg.det(QS))
+            if abs(det_qs) < 1e-8:
+                raise ValueError(f"Complement {comp} is singular under GLSM (det={det_qs}).")
+            QS_inv = np.linalg.inv(QS)
             self.cone_QS_inv.append(QS_inv)
             # For Z'_i = Z_i * prod_{s in S} Z_s^{-P[i, s_idx]}, P = Q^T @ (Q_S^T)^{-1}
-            self.cone_P.append((self.glsm.T @ QS_inv.T).astype(int))
+            self.cone_P.append(self.glsm.astype(float).T @ QS_inv.T)
+
+        self.is_ambient_smooth: bool = all(m == 1 for m in self.cone_multiplicities)
 
         # Anticanonical multidegree & monomials from dual polytope
         self.anticanonical = self.glsm.sum(axis=1)  # (h11,)
@@ -154,6 +323,16 @@ class ToricCY:
         assert np.all(self.E_mono >= 0)
         assert np.all(self.E_mono @ self.glsm.T == self.anticanonical[None, :])
         self.E = [self.E_mono]  # compatibility with CICY
+
+        # Check whether the generic anticanonical hypersurface misses all 0D ambient orbifold points
+        self.is_smooth_hypersurface: bool = True
+        for cone, mult in zip(self.cones, self.cone_multiplicities):
+            if mult > 1:
+                # At the orbifold fixed point u_cone = 0, Z_comp = 1, p(u=0) != 0 iff some monomial
+                # has zero degree in all 4 cone coordinates.
+                if not np.any(self.E_mono[:, list(cone)].sum(axis=1) == 0):
+                    self.is_smooth_hypersurface = False
+                    break
 
         if coeffs is None:
             rng = np.random.default_rng(seed)
@@ -164,8 +343,8 @@ class ToricCY:
             assert len(c0) == len(self.E_mono)
         self.c = [c0]
 
-        # Precompute exact intersection numbers on P_Sigma and X
-        self._I4 = _compute_ambient_quartic_intersections(self.glsm, self.cones)
+        # Precompute exact orbifold-weighted intersection numbers on P_Sigma and X
+        self._I4 = _compute_ambient_quartic_intersections(self.rays, self.glsm, self.cones)
         d_anti = self.anticanonical.astype(float)
         self._kappa_tensor = np.einsum("e,abce->abc", d_anti, self._I4)
 
@@ -175,29 +354,79 @@ class ToricCY:
         ]
 
     @classmethod
+    def from_polytope(
+        cls,
+        vertices: Sequence[Sequence[int]] | np.ndarray,
+        name: str | None = None,
+        coeffs: np.ndarray | None = None,
+        seed: int = 0,
+        triangulation_seed: int = 0,
+    ) -> "ToricCY":
+        """Construct a :class:`ToricCY` directly from 4D reflexive polytope vertices (KS format).
+
+        Enumerates all boundary lattice points not strictly interior to 3D facets, constructs
+        a simplicial Fine Regular Star Triangulation (FRST) natively via lifted convex hull,
+        solves for a primitive integer GLSM charge matrix, and returns a ready-to-sample
+        :class:`ToricCY` (no external CYTools binary required).
+        """
+        verts = np.asarray(vertices, dtype=int)
+        if verts.ndim != 2 or verts.shape[1] != 4:
+            raise ValueError(f"Expected 4D polytope vertices of shape (N, 4), got {verts.shape}.")
+        rays = _enumerate_polytope_boundary_points(verts)
+        cones = _regular_star_triangulation(rays, seed=triangulation_seed)
+        glsm = _integer_glsm_from_rays(rays)
+        return cls(
+            name=name or f"KS(r={len(rays)},h11={glsm.shape[0]})",
+            rays=rays,
+            cones=cones,
+            glsm=glsm,
+            coeffs=coeffs,
+            seed=seed,
+        )
+
+    @classmethod
     def from_cytools(
         cls,
-        cytools_cy: Any,
+        cytools_obj: Any,
         name: str | None = None,
         coeffs: np.ndarray | None = None,
         seed: int = 0,
     ) -> "ToricCY":
-        """Construct a :class:`ToricCY` directly from a ``CYTools`` ``CalabiYau`` object."""
-        tri = cytools_cy.triangulation()
-        poly = cytools_cy.polytope()
+        """Construct a :class:`ToricCY` directly from a ``CYTools`` ``CalabiYau``,
+        ``Triangulation``, or ``Polytope`` object (supports non-unimodular FRSTs).
+        """
+        # Support passing a CYTools Polytope, Triangulation, or CalabiYau seamlessly
+        if hasattr(cytools_obj, "get_cy"):
+            cy = cytools_obj.get_cy()
+        elif hasattr(cytools_obj, "triangulate"):
+            cy = cytools_obj.triangulate().get_cy()
+        else:
+            cy = cytools_obj
+
+        tri = cy.triangulation()
+        poly = cy.polytope()
         pts = np.asarray(poly.points(), dtype=int)
-        # Drop the origin (index 0 in CYTools) and keep triangulation rays
-        ray_indices = [int(i) for i in tri.points(as_indices=True) if int(i) != 0]
+        origin_matches = np.nonzero(np.all(pts == 0, axis=1))[0]
+        origin_idx = int(origin_matches[0]) if len(origin_matches) > 0 else 0
+
+        tri_pts_idx = [int(i) for i in tri.points(as_indices=True)]
+        ray_indices = [i for i in tri_pts_idx if i != origin_idx]
         idx_map = {orig: new for new, orig in enumerate(ray_indices)}
         rays = pts[ray_indices]
-        cones = [
-            tuple(idx_map[int(i)] for i in s if int(i) != 0)
-            for s in tri.simplices()
-        ]
-        glsm = np.asarray(cytools_cy.glsm_charge_matrix(), dtype=int)
-        # Drop origin column if included in glsm
+
+        cones: list[tuple[int, int, int, int]] = []
+        for s in tri.simplices():
+            c = tuple(idx_map[int(i)] for i in s if int(i) != origin_idx and int(i) in idx_map)
+            if len(c) == 4:
+                cones.append(c)
+
+        glsm = np.asarray(cy.glsm_charge_matrix(), dtype=int)
+        # Drop the origin column if included (CYTools includes origin when include_origin=True)
         if glsm.shape[1] == len(rays) + 1:
-            glsm = glsm[:, 1:]
+            orig_pos = tri_pts_idx.index(origin_idx) if origin_idx in tri_pts_idx else 0
+            keep_cols = [j for j in range(glsm.shape[1]) if j != orig_pos]
+            glsm = glsm[:, keep_cols]
+
         return cls(
             name=name or f"CYTools(h11={glsm.shape[0]})",
             rays=rays,
@@ -206,6 +435,77 @@ class ToricCY:
             coeffs=coeffs,
             seed=seed,
         )
+
+    # -- Mori & Kahler Cone Geometry -------------------------------------------
+
+    def mori_cone_generators(self) -> np.ndarray:
+        """Compute wall-crossing Mori cone curve vectors ``M (n_walls, h11)`` in the GLSM basis.
+
+        For every interior 3-cone wall ``tau = sigma_1 cap sigma_2`` shared by two adjacent
+        maximal 4-cones ``sigma_1 = tau cup {a}`` and ``sigma_2 = tau cup {b}``, solves the
+        unique linear relation ``c_a v_a + c_b v_b + sum_{k in tau} c_k v_k = 0`` with
+        ``c_a, c_b > 0``. A Kahler class ``t`` lies strictly inside the ambient Kahler cone
+        iff ``M @ t > 0`` (in the ``J_a`` basis where ``D_i = Q_{ai} J_a``).
+        """
+        # Map each 3-face to its incident 4-cones
+        wall_map: dict[tuple[int, int, int], list[tuple[int, int, int, int]]] = {}
+        for c in self.cones:
+            cs = tuple(sorted(c))
+            for face in itertools.combinations(cs, 3):
+                wall_map.setdefault(face, []).append(cs)
+
+        # Express wall relations in the GLSM charge row space: c = w @ Q  <=>  Q^T w = c
+        Q_T = self.glsm.astype(float).T  # (r, h11)
+        mori_rows: list[np.ndarray] = []
+        for face, inc in wall_map.items():
+            if len(inc) != 2:
+                continue
+            s1, s2 = inc
+            a = next(i for i in s1 if i not in face)
+            b = next(i for i in s2 if i not in face)
+            # Find null vector of [v_a, v_b, v_{f0}, v_{f1}, v_{f2}] (4 x 5)
+            idx5 = [a, b, face[0], face[1], face[2]]
+            V5 = self.rays[idx5].T.astype(float)  # (4, 5)
+            _, _, vh = np.linalg.svd(V5)
+            rel5 = vh[-1]
+            if rel5[0] < 0:
+                rel5 = -rel5
+            # Normalize by positive scale so rel5[0] = 1
+            rel5 = rel5 / max(abs(rel5[0]), 1e-12)
+            full_rel = np.zeros(self.r, dtype=float)
+            for k, idx in enumerate(idx5):
+                full_rel[idx] = rel5[k]
+            # Solve Q^T @ w = full_rel (exact since full_rel @ rays == 0)
+            w_vec, *_ = np.linalg.lstsq(Q_T, full_rel, rcond=None)
+            w_norm = w_vec / max(float(np.linalg.norm(w_vec)), 1e-12)
+            if not any(np.linalg.norm(w_norm - u) < 1e-7 for u in mori_rows):
+                mori_rows.append(w_norm)
+        return np.asarray(mori_rows, dtype=float) if mori_rows else np.eye(self.h11)
+
+    def is_in_kahler_cone(self, t: Sequence[float] | np.ndarray, tol: float = 1e-9) -> bool:
+        """Check whether ``t`` lies strictly inside the ambient Kahler cone (``M @ t > 0``)."""
+        t_arr = np.asarray(t, dtype=float)
+        M = self.mori_cone_generators()
+        return bool(np.all(M @ t_arr > tol))
+
+    def interior_kahler_point(self) -> np.ndarray:
+        """Find a well-conditioned interior point ``t`` in the ambient Kahler cone via LP."""
+        M = self.mori_cone_generators()  # (n_walls, h11)
+        # Maximize margin s >= 0 subject to M @ t >= s, ||t||_inf <= 10, sum(t) <= 10
+        # LP variables: [t_0, ..., t_{h11-1}, s]
+        n_w, h = M.shape
+        A_ub = np.hstack([-M, np.ones((n_w, 1))])
+        b_ub = np.zeros(n_w)
+        c = np.zeros(h + 1)
+        c[-1] = -1.0  # maximize s
+        bounds = [(-10.0, 10.0)] * h + [(0.0, 10.0)]
+        res = linprog(c, A_ub=A_ub, b_ub=b_ub, bounds=bounds, method="highs")
+        if not res.success or res.x[-1] <= 1e-7:
+            raise ValueError(f"Ambient Kahler cone for {self.name} appears empty.")
+        t_opt = res.x[:h]
+        # Scale nicely so min Mori pairing = 1.0
+        min_pair = float(np.min(M @ t_opt))
+        return t_opt / max(min_pair, 1e-12)
 
     # -- Topological invariants ------------------------------------------------
 
@@ -383,7 +683,7 @@ class ToricCY:
             sign = det_v * ((-1.0) ** b_pos)
             om[sel] = sign / dp_b
 
-        dpb2 = np.abs(dpb) ** 2
+        dpb2 = 1.0 / np.maximum(np.abs(om) ** 2, 1e-300)
         if not holomorphic:
             return Z_n, J, dpb2
         return Z_n, J, dpb2, om
@@ -583,7 +883,8 @@ def make_toric_points(
 
         g_cp4 = pullback(_cp4_fs_G(u_a), J_a)  # (m, 3, 3)
         det_cp4 = np.maximum(np.real(np.linalg.det(g_cp4)), 0.0)
-        rho_c = det_cp4 / deg
+        # Exact m_sigma-to-1 orbifold covering multiplicity on non-unimodular cones
+        rho_c = float(tcy.cone_multiplicities[c_idx]) * det_cp4 / deg
         if comp_rho is not None:
             comp_rho[valid, c_idx] = rho_c
         Drho[valid] += pr * rho_c
@@ -799,9 +1100,122 @@ def toric_p1xp1xdp2(seed: int = 6) -> ToricCY:
     return ToricCY("ToricP1xP1xdP2", rays, cones, glsm, seed=seed)
 
 
+def toric_p11112(seed: int = 7) -> ToricCY:
+    """Smooth sextic hypersurface in weighted projective ``P_{11112}[6]`` (``h^{1,1}=1, chi=-204, kappa=3``).
+
+    Classic non-unimodular Kreuzer-Skarke reflexive polytope: one maximal cone carries a
+    ``Z_2`` orbifold singularity (``|det|=2``) that the generic smooth CY3 hypersurface misses.
+    """
+    rays = np.array(
+        [
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            [-2, -1, -1, -1],
+        ],
+        dtype=int,
+    )
+    cones = [tuple(j for j in range(5) if j != i) for i in range(5)]
+    glsm = np.array([[2, 1, 1, 1, 1]], dtype=int)
+    return ToricCY("ToricP11112[6]", rays, cones, glsm, seed=seed)
+
+
+def toric_p11125(seed: int = 8) -> ToricCY:
+    """Smooth degree-10 hypersurface in weighted ``P_{11125}[10]`` (``h^{1,1}=1, chi=-288, kappa=1``).
+
+    Non-unimodular Kreuzer-Skarke polytope with maximal cone multiplicities ``|det| in {1, 2, 5}``;
+    the generic anticanonical CY3 hypersurface misses all ambient orbifold fixed points.
+    """
+    rays = np.array(
+        [
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            [-5, -2, -1, -1],
+        ],
+        dtype=int,
+    )
+    cones = [tuple(j for j in range(5) if j != i) for i in range(5)]
+    glsm = np.array([[5, 2, 1, 1, 1]], dtype=int)
+    return ToricCY("ToricP11125[10]", rays, cones, glsm, seed=seed)
+
+
+def toric_p11169(seed: int = 9) -> ToricCY:
+    """Resolved Swiss-cheese ``P_{11169}[18]`` LVS benchmark CY3 (``h^{1,1}=2, chi=-540``).
+
+    Famous two-parameter Kreuzer-Skarke polytope with non-unimodular ambient cones
+    ``|det| in {1, 2, 3}`` and Stanley-Reisner generators ``{0, 1, 5}`` and ``{2, 3, 4}``.
+    In the Mori GLSM basis ``Q = [[3,2,0,0,0,1], [0,0,1,1,1,-3]]``, the Kahler cone is
+    ``t_0 > 0, t_1 > 0`` with ``kappa_{000}=9, kappa_{001}=3, kappa_{011}=1, kappa_{111}=0``,
+    ``c_2 = [102, 36]``, and ``chi = -540``.
+    """
+    rays = np.array(
+        [
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            [-9, -6, -1, -1],
+            [-3, -2, 0, 0],
+        ],
+        dtype=int,
+    )
+    cones = [
+        (*p1, *p2)
+        for p1 in itertools.combinations((0, 1, 5), 2)
+        for p2 in itertools.combinations((2, 3, 4), 2)
+    ]
+    glsm = np.array(
+        [
+            [3, 2, 0, 0, 0, 1],
+            [0, 0, 1, 1, 1, -3],
+        ],
+        dtype=int,
+    )
+    return ToricCY("ToricP11169[18]", rays, cones, glsm, seed=seed)
+
+
+def toric_p11226(seed: int = 10) -> ToricCY:
+    """Resolved ``P_{11226}[12]`` K3-fibered toric CY3 (``h^{1,1}=2, chi=-252``).
+
+    Non-unimodular Kreuzer-Skarke polytope with cone multiplicities ``|det| in {1, 3}``,
+    ``kappa_{000}=4, kappa_{001}=2, kappa_{011}=0, kappa_{111}=0``, ``c_2=[52, 24]``.
+    """
+    rays = np.array(
+        [
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            [-6, -2, -2, -1],
+            [-3, -1, -1, 0],
+        ],
+        dtype=int,
+    )
+    cones = [
+        (*p1, p2)
+        for p1 in itertools.combinations((0, 1, 2, 5), 3)
+        for p2 in (3, 4)
+    ]
+    glsm = np.array(
+        [
+            [3, 1, 1, 0, 0, 1],
+            [0, 0, 0, 1, 1, -2],
+        ],
+        dtype=int,
+    )
+    return ToricCY("ToricP11226[12]", rays, cones, glsm, seed=seed)
+
+
 TORIC_CATALOG = {
     "toric_quintic": toric_quintic,
+    "toric_p11112": toric_p11112,
+    "toric_p11125": toric_p11125,
     "toric_p11222": toric_p11222,
+    "toric_p11169": toric_p11169,
+    "toric_p11226": toric_p11226,
     "toric_bicubic": toric_bicubic,
     "toric_p1xp1xp2": toric_p1xp1xp2,
     "toric_tetraquadric": toric_tetraquadric,

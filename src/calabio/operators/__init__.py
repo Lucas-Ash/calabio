@@ -8,7 +8,7 @@ from .hodge import (
     hodge01_spectrum,
     torus6_hodge_spectrum,
 )
-from .hym import H0, hym_solve, lambda_F0
+from .hym import H0, curvature_norm_F0, hym_residual_metrics, hym_solve, lambda_F0
 from .hym_hybrid import (
     NeuralScalarPotential,
     hym_solve_hybrid,
@@ -20,6 +20,7 @@ from .hym_nonabelian import (
     DonaldsonBalancedBundleMetric,
     NonAbelianHYMDataset,
     NonAbelianHYMModel,
+    directional_F_from_stencil,
     eval_nonabelian_curvature,
     lambda_F_from_stencil,
     train_nonabelian_hym,
@@ -44,10 +45,13 @@ __all__ = [
     "NeuralScalarPotential",
     "NonAbelianHYMDataset",
     "NonAbelianHYMModel",
+    "curvature_norm_F0",
+    "directional_F_from_stencil",
     "eval_function",
     "eval_nonabelian_curvature",
     "hodge01_laplacian_matrices",
     "hodge01_spectrum",
+    "hym_residual_metrics",
     "hym_solve",
     "hym_solve_hybrid",
     "hym_solve_line_bundle_sum_hybrid",

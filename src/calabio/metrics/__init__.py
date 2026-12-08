@@ -10,7 +10,21 @@ from .ansatz import (
     alg_G_factor,
     eta_of,
 )
-from .moduli import MANIFOLDS, TETRAQUADRIC_BUNDLES, esym, slope_zero_t
+from .moduli import (
+    MANIFOLDS,
+    TETRAQUADRIC_BUNDLES,
+    esym,
+    kahler_moduli_christoffel,
+    kahler_moduli_geodesic,
+    kahler_moduli_metric,
+    kahler_moduli_path_length,
+    kahler_moduli_potential,
+    numerical_kahler_moduli_metric,
+    slope_zero_t,
+    triple_intersection_tensor,
+    weil_petersson_distance,
+    weil_petersson_metric,
+)
 from .neural import (
     DirectMetric,
     HybridMetric,
@@ -27,7 +41,7 @@ from .trainer import (
     neural_diagnostics,
     train_neural_metric,
 )
-from .verify import patch_consistency_error, verify_metric
+from .verify import patch_consistency_error, verify_metric, verify_metric_autograd
 
 __all__ = [
     "Ansatz",
@@ -52,11 +66,21 @@ __all__ = [
     "eta_of",
     "export_metric",
     "export_neural_metric",
+    "kahler_moduli_christoffel",
+    "kahler_moduli_geodesic",
+    "kahler_moduli_metric",
+    "kahler_moduli_path_length",
+    "kahler_moduli_potential",
     "local_wirtinger_hessian",
     "neural_diagnostics",
+    "numerical_kahler_moduli_metric",
     "optimize",
     "patch_consistency_error",
     "slope_zero_t",
     "train_neural_metric",
+    "triple_intersection_tensor",
     "verify_metric",
+    "verify_metric_autograd",
+    "weil_petersson_distance",
+    "weil_petersson_metric",
 ]

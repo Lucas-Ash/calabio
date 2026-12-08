@@ -39,6 +39,7 @@ from calabio.geometry.monomials import multidegree_monomials
 from calabio.metrics.neural import SpectralFeatureMap, _SmoothResMLP
 from calabio.metrics.verify import _extract_chart_data, _lift_local_displacement
 from .background import Geometry
+from .hym import hym_residual_metrics
 
 
 # ----------------------------------------------------------------------------
@@ -135,6 +136,31 @@ class NonAbelianHYMDataset:
                 self.H0_st = H0_flat.reshape(13, self.n, self.r, self.r)
 
 
+def directional_F_from_stencil(H_st: torch.Tensor, h: float) -> torch.Tensor:
+    """Compute exact directional curvature blocks ``F_{k kbar}(H)`` along the 3 ``g``-orthonormal
+    directions ``k = 0, 1, 2``, returning shape ``(n, 3, r, r)``.
+
+    Summing over ``k`` recovers ``Lambda F(H) = sum_{k=0}^2 F_{k kbar}(H)``, while
+    ``sqrt(sum_{k=0}^2 Tr(F_{k kbar}^2))`` gives the exact ``H``-invariant, frame-invariant
+    scale-normalized curvature norm ``||F_diag||_{g, H}`` at zero extra evaluation cost.
+    """
+    H0 = H_st[0]  # (n, r, r)
+    H0_inv = torch.linalg.inv(H0)
+    inv_4h2 = 1.0 / (4.0 * h * h)
+    inv_2h = 1.0 / (2.0 * h)
+    F_dirs = []
+    for k in range(3):
+        base = 1 + 4 * k
+        dd_Hk = (H_st[base] + H_st[base + 1] + H_st[base + 2] + H_st[base + 3] - 4.0 * H0) * inv_4h2
+        dHx = (H_st[base] - H_st[base + 1]) * inv_2h
+        dHy = (H_st[base + 2] - H_st[base + 3]) * inv_2h
+        dH_tau = 0.5 * (dHx - 1j * dHy)
+        dH_taubar = 0.5 * (dHx + 1j * dHy)
+        Fk = (-dd_Hk + dH_tau @ H0_inv @ dH_taubar) @ H0_inv
+        F_dirs.append(Fk)
+    return torch.stack(F_dirs, dim=1)  # (n, 3, r, r)
+
+
 def lambda_F_from_stencil(H_st: torch.Tensor, h: float) -> torch.Tensor:
     """Compute exact non-abelian ``Lambda F(H) = g^{a bbar} F_{a bbar}(H)`` of shape ``(n, r, r)``.
 
@@ -169,11 +195,19 @@ def eval_nonabelian_curvature(
     *,
     chunk: int = 1024,
 ) -> dict[str, Any]:
-    """Evaluate ``Lambda F(H)`` and HYM diagnostics across all points in ``ds``.
+    """Evaluate ``Lambda F(H)`` and normalized HYM diagnostics across all points in ``ds``.
 
     If ``metric_st_fn`` is ``None``, evaluates the bundle's reference metric ``ds.H0_st``.
+    Returns both raw ``Vol=1`` residuals (``l1_hym``, ``rms_hym``) and standardized
+    literature-comparable dimensionless metrics:
+      * ``sigma_hym_curv``, ``tau_hym_curv`` — curvature-norm normalized
+        ``<||Lambda F - mu I||_H> / <||F_diag||_{g, H}>`` (scale-invariant, rank-invariant,
+        independent of initial metric ``H_0``)
+      * ``sigma_hym_rel``, ``tau_hym_rel`` — relative elimination ratio vs reference ``H_0``
+      * ``sigma_hym_ref_norm``, ``tau_hym_ref_norm`` — normalized by ``<||Lambda F_0||_{H_0}>``
+      * ``l1_hym_per_rank``, ``rms_hym_per_rank`` — divided by ``sqrt(r)``
     """
-    LF_parts, det_ratios = [], []
+    LF_parts, curv_norm_parts, det_ratios = [], [], []
     with torch.no_grad():
         for a in range(0, ds.n, chunk):
             sl = slice(a, min(a + chunk, ds.n))
@@ -182,13 +216,18 @@ def eval_nonabelian_curvature(
                 H_ch = H0_ch
             else:
                 H_ch = metric_st_fn(ds.Z_st[:, sl], ds.J_st[:, sl], sl)
-            LF = lambda_F_from_stencil(H_ch, ds.h)
+            F_dirs = directional_F_from_stencil(H_ch, ds.h)  # (m, 3, r, r)
+            LF = F_dirs.sum(dim=1)  # (m, r, r)
+            # H-invariant directional curvature norm sqrt(sum_k Tr(F_{k kbar}^2))
+            cn2 = torch.real(torch.einsum("mkij,mkji->m", F_dirs, F_dirs)).clamp(min=0.0)
+            curv_norm_parts.append(torch.sqrt(cn2).cpu().numpy())
             LF_parts.append(LF.cpu().numpy())
             d_H = torch.real(torch.linalg.det(H_ch[0]))
             d_0 = torch.real(torch.linalg.det(H0_ch[0]))
             det_ratios.append((d_H / torch.clamp(d_0, min=1e-300)).cpu().numpy())
 
     LF_all = np.concatenate(LF_parts, axis=0)  # (n, r, r)
+    curv_norm = np.concatenate(curv_norm_parts, axis=0)  # (n,)
     det_ratio = np.concatenate(det_ratios, axis=0)
     v = ds.geo.v  # (n,)
     r = ds.r
@@ -198,19 +237,39 @@ def eval_nonabelian_curvature(
     mu = float(np.sum(v * tr_LF) / r)
     eye = np.eye(r, dtype=complex)[None]
     dev = LF_all - mu * eye
-    # Frobenius norm ||Lambda F - mu I||_F at each point (note: ||M||_F^2 = Tr(M M^dagger) or H-invariant Tr((Lambda F - mu I)^2)!)
-    # Check! Since Lambda F is H-Hermitian (H (Lambda F) = (Lambda F)^dagger H), Tr((Lambda F - mu I)^2) is
-    # strictly real, non-negative, AND 100% frame/gauge-invariant (invariant under M -> P M P^{-1})!
+    # H-invariant norm sqrt(Tr((Lambda F - mu I)^2))
     inv_norm2 = np.real(np.einsum("nij,nji->n", dev, dev))
     inv_norm = np.sqrt(np.maximum(inv_norm2, 0.0))
+    lf_norm = np.sqrt(np.maximum(np.real(np.einsum("nij,nji->n", LF_all, LF_all)), 0.0))
+
+    # Cache reference H_0 norms on ds once so all subsequent calls compute exact relative ratios!
+    if not hasattr(ds, "_ref_dev_norm"):
+        if metric_st_fn is None:
+            ds._ref_dev_norm = inv_norm
+            ds._ref_lf0_norm = lf_norm
+        else:
+            ref_info = eval_nonabelian_curvature(ds, None, chunk=chunk)
+            ds._ref_dev_norm = ref_info["pointwise_norm"]
+            ds._ref_lf0_norm = np.sqrt(
+                np.maximum(np.real(np.einsum("nij,nji->n", ref_info["lambda_F"], ref_info["lambda_F"])), 0.0)
+            )
+
+    norm_metrics = hym_residual_metrics(
+        v,
+        inv_norm,
+        ref_dev=ds._ref_dev_norm,
+        ref_lf0=ds._ref_lf0_norm,
+        curv_norm=curv_norm,
+        rank=r,
+    )
 
     return dict(
         lambda_F=LF_all,
         mu=mu,
         pointwise_norm=inv_norm,
-        l1_hym=float(np.sum(v * inv_norm)),
-        rms_hym=float(np.sqrt(np.sum(v * inv_norm2))),
+        pointwise_curv_norm=curv_norm,
         det_ratio_max_err=float(np.max(np.abs(det_ratio - 1.0))),
+        **norm_metrics,
     )
 
 
@@ -511,7 +570,16 @@ def train_nonabelian_hym(
     t0 = time.perf_counter()
     d0 = _eval_cur()
     hist: list[dict[str, Any]] = [
-        dict(stage="init", step=0, l1_hym=d0["l1_hym"], rms_hym=d0["rms_hym"], time=0.0)
+        dict(
+            stage="init",
+            step=0,
+            l1_hym=d0["l1_hym"],
+            rms_hym=d0["rms_hym"],
+            sigma_hym_curv=d0["sigma_hym_curv"],
+            tau_hym_curv=d0["tau_hym_curv"],
+            sigma_hym_rel=d0["sigma_hym_rel"],
+            time=0.0,
+        )
     ]
 
     # Stage 1: Mini-batch AdamW in float64 (13-point 1st-order stencil is fast in fp64!)
@@ -539,6 +607,9 @@ def train_nonabelian_hym(
                         step=ep,
                         l1_hym=dc["l1_hym"],
                         rms_hym=dc["rms_hym"],
+                        sigma_hym_curv=dc["sigma_hym_curv"],
+                        tau_hym_curv=dc["tau_hym_curv"],
+                        sigma_hym_rel=dc["sigma_hym_rel"],
                         time=time.perf_counter() - t0,
                     )
                 )
@@ -592,6 +663,9 @@ def train_nonabelian_hym(
                     step=it_done,
                     l1_hym=dc["l1_hym"],
                     rms_hym=dc["rms_hym"],
+                    sigma_hym_curv=dc["sigma_hym_curv"],
+                    tau_hym_curv=dc["tau_hym_curv"],
+                    sigma_hym_rel=dc["sigma_hym_rel"],
                     time=time.perf_counter() - t0,
                 )
             )
@@ -714,7 +788,16 @@ class DonaldsonBalancedBundleMetric:
             eye_N = torch.eye(N_eff, dtype=torch.complex128, device=self.device)
 
             d0 = self.evaluate_hym(chk_ds)
-            hist.append(dict(iter=0, l1_hym=d0["l1_hym"], rms_hym=d0["rms_hym"], fixed_pt_diff=float("nan")))
+            hist.append(
+                dict(
+                    iter=0,
+                    l1_hym=d0["l1_hym"],
+                    rms_hym=d0["rms_hym"],
+                    sigma_hym_curv=d0["sigma_hym_curv"],
+                    sigma_hym_rel=d0["sigma_hym_rel"],
+                    fixed_pt_diff=float("nan"),
+                )
+            )
 
             for it in range(1, n_iter + 1):
                 SGinv = S @ self.G_inv  # (n, r, N_eff)
@@ -738,6 +821,8 @@ class DonaldsonBalancedBundleMetric:
                             iter=it,
                             l1_hym=dc["l1_hym"],
                             rms_hym=dc["rms_hym"],
+                            sigma_hym_curv=dc["sigma_hym_curv"],
+                            sigma_hym_rel=dc["sigma_hym_rel"],
                             fixed_pt_diff=diff,
                         )
                     )

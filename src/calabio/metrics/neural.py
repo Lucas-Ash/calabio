@@ -79,26 +79,53 @@ def _enumerate_toric_nef_sections(tcy: ToricCY, max_sections: int = 12) -> list[
         _bt(0, deg_vec.astype(int))
         return np.array(sols, dtype=int) if sols else np.zeros((0, r), dtype=int)
 
+    def _is_bpf(E_mat: np.ndarray) -> bool:
+        if len(E_mat) < 2:
+            return False
+        return all(np.any(E_mat[:, list(cone)].sum(axis=1) == 0) for cone in tcy.cones)
+
+    def _select_compact_bpf(E_all: np.ndarray) -> np.ndarray:
+        if len(E_all) <= max_sections:
+            return E_all
+        # First guarantee every cone has a non-vanishing monomial (pure powers / corner vertices)
+        chosen: list[int] = []
+        chosen_set: set[int] = set()
+        # Sort by fewest active variables first (pure powers!) then smallest total degree
+        scores = (E_all > 0).sum(axis=1) * 1000 + E_all.sum(axis=1)
+        order = np.argsort(scores)
+        for cone in tcy.cones:
+            if any(E_all[idx, list(cone)].sum() == 0 for idx in chosen):
+                continue
+            for idx in order:
+                if E_all[idx, list(cone)].sum() == 0:
+                    chosen.append(int(idx))
+                    chosen_set.add(int(idx))
+                    break
+        for idx in order:
+            if len(chosen) >= max_sections:
+                break
+            if int(idx) not in chosen_set:
+                chosen.append(int(idx))
+                chosen_set.add(int(idx))
+        return E_all[chosen]
+
     for a in range(h11):
-        deg = np.zeros(h11, dtype=int)
-        deg[a] = 1
-        E_a = _find_monomials(deg, max_deg=4)
-        if 2 <= len(E_a) <= max_sections:
-            section_groups.append(E_a)
+        # Search minimal Cartier / base-point-free multiple k * e_a (k=1 for smooth, k=2,3.. for orbifolds!)
+        for k_mult in (1, 2, 3, 4):
+            deg = np.zeros(h11, dtype=int)
+            deg[a] = k_mult
+            E_a = _find_monomials(deg, max_deg=max(4, k_mult + 2))
+            if _is_bpf(E_a):
+                section_groups.append(_select_compact_bpf(E_a))
+                break
 
     # Also check if any ray coordinate is not yet covered by section_groups; if so, add
-    # a compact subset of anticanonical monomials (guaranteed base-point-free & covering all rays!)
+    # a compact base-point-free subset of anticanonical monomials covering all rays
     covered = np.zeros(r, dtype=bool)
     for E_g in section_groups:
         covered |= np.any(E_g > 0, axis=0)
     if not np.all(covered) or not section_groups:
-        # Pick up to max_sections diverse anticanonical monomials (pure powers & corner vertices first)
-        E_all = tcy.E_mono
-        # Sort by max exponent descending (vertices of dual polytope -> never simultaneously vanish!)
-        scores = E_all.max(axis=1) * 100 - (E_all > 0).sum(axis=1)
-        order = np.argsort(-scores)
-        chosen_idx = list(order[: min(max_sections, len(E_all))])
-        section_groups.append(E_all[chosen_idx])
+        section_groups.append(_select_compact_bpf(tcy.E_mono))
 
     return section_groups
 
@@ -106,7 +133,7 @@ def _enumerate_toric_nef_sections(tcy: ToricCY, max_sections: int = 12) -> list[
 class SpectralFeatureMap(nn.Module):
     """Maps homogeneous coordinates ``Z (n, nh)`` to smooth ``(C^*)^{h^{1,1}}``-invariant real features."""
 
-    def __init__(self, cy: CICY | ToricCY, max_toric_sections: int = 10) -> None:
+    def __init__(self, cy: CICY | ToricCY, max_toric_sections: int = 12) -> None:
         super().__init__()
         self.is_toric = isinstance(cy, ToricCY)
         self.nh = cy.nh

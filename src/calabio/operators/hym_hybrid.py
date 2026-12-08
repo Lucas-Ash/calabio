@@ -24,7 +24,7 @@ from calabio.geometry.cicy import CICY
 from calabio.geometry.toric import ToricCY
 from calabio.metrics.neural import SpectralFeatureMap, _SmoothResMLP
 from .background import Geometry
-from .hym import hym_solve, lambda_F0
+from .hym import curvature_norm_F0, hym_residual_metrics, hym_solve, lambda_F0
 from .laplacian import eval_function
 
 
@@ -175,10 +175,11 @@ def hym_solve_hybrid(
     dev = resolve_device(device)
     t0 = time.perf_counter()
 
-    # 1. Reference curvature Lambda F_0 - c
+    # 1. Reference curvature Lambda F_0 - c and scale-invariant ||F_0||_g
     LF0_tr = lambda_F0(geo, d)
     c = float(np.sum(geo.v * LF0_tr))
     rhs_tr = LF0_tr - c
+    cnorm_tr = curvature_norm_F0(geo, d)
 
     # 2. Optional Galerkin baseline
     if basis is not None and E is not None and O is not None:
@@ -301,6 +302,10 @@ def hym_solve_hybrid(
             flush=True,
         )
 
+    norm_ref = hym_residual_metrics(geo.v, rhs_tr, ref_dev=rhs_tr, ref_lf0=LF0_tr, curv_norm=cnorm_tr, rank=1)
+    norm_gal = hym_residual_metrics(geo.v, res_gal_tr, ref_dev=rhs_tr, ref_lf0=LF0_tr, curv_norm=cnorm_tr, rank=1)
+    norm_hyb = hym_residual_metrics(geo.v, res_hyb_tr, ref_dev=rhs_tr, ref_lf0=LF0_tr, curv_norm=cnorm_tr, rank=1)
+
     out: dict[str, Any] = dict(
         model=model,
         x_gal=x_gal,
@@ -311,12 +316,20 @@ def hym_solve_hybrid(
         res_ref=rhs_tr,
         res_gal=res_gal_tr,
         res_hybrid=res_hyb_tr,
-        l1_ref=float(np.sum(geo.v * np.abs(rhs_tr))),
-        l1_gal=float(np.sum(geo.v * np.abs(res_gal_tr))),
-        l1_hybrid=float(np.sum(geo.v * np.abs(res_hyb_tr))),
-        rms_ref=float(np.sqrt(np.sum(geo.v * rhs_tr**2))),
-        rms_gal=float(np.sqrt(np.sum(geo.v * res_gal_tr**2))),
-        rms_hybrid=float(np.sqrt(np.sum(geo.v * res_hyb_tr**2))),
+        l1_ref=norm_ref["l1_hym"],
+        l1_gal=norm_gal["l1_hym"],
+        l1_hybrid=norm_hyb["l1_hym"],
+        rms_ref=norm_ref["rms_hym"],
+        rms_gal=norm_gal["rms_hym"],
+        rms_hybrid=norm_hyb["rms_hym"],
+        sigma_hym_curv_ref=norm_ref["sigma_hym_curv"],
+        sigma_hym_curv_gal=norm_gal["sigma_hym_curv"],
+        sigma_hym_curv=norm_hyb["sigma_hym_curv"],
+        tau_hym_curv=norm_hyb["tau_hym_curv"],
+        sigma_hym_rel=norm_hyb["sigma_hym_rel"],
+        tau_hym_rel=norm_hyb["tau_hym_rel"],
+        sigma_hym_ref_norm=norm_hyb["sigma_hym_ref_norm"],
+        normalized_metrics=dict(ref=norm_ref, galerkin=norm_gal, hybrid=norm_hyb),
         history=history,
     )
 
@@ -324,6 +337,7 @@ def hym_solve_hybrid(
         LF0_te = lambda_F0(test_geo, d)
         c_te = float(np.sum(test_geo.v * LF0_te))
         rhs_te = LF0_te - c_te
+        cnorm_te = curvature_norm_F0(test_geo, d)
         if x_gal is not None and basis is not None:
             psi_gal_te, lap_gal_te = eval_function(test_geo, basis, x_gal, with_laplacian=True)
             res_gal_te = rhs_te + lap_gal_te
@@ -334,17 +348,28 @@ def hym_solve_hybrid(
         psi_tot_te = psi_gal_te + psi_nn_te
         psi_tot_te = psi_tot_te - float(np.sum(test_geo.v * psi_tot_te))
         res_hyb_te = res_gal_te + lap_nn_te
+        nt_ref = hym_residual_metrics(test_geo.v, rhs_te, ref_dev=rhs_te, ref_lf0=LF0_te, curv_norm=cnorm_te, rank=1)
+        nt_gal = hym_residual_metrics(test_geo.v, res_gal_te, ref_dev=rhs_te, ref_lf0=LF0_te, curv_norm=cnorm_te, rank=1)
+        nt_hyb = hym_residual_metrics(test_geo.v, res_hyb_te, ref_dev=rhs_te, ref_lf0=LF0_te, curv_norm=cnorm_te, rank=1)
         out["test"] = dict(
             psi=psi_tot_te,
             res_ref=rhs_te,
             res_gal=res_gal_te,
             res_hybrid=res_hyb_te,
-            l1_ref=float(np.sum(test_geo.v * np.abs(rhs_te))),
-            l1_gal=float(np.sum(test_geo.v * np.abs(res_gal_te))),
-            l1_hybrid=float(np.sum(test_geo.v * np.abs(res_hyb_te))),
-            rms_ref=float(np.sqrt(np.sum(test_geo.v * rhs_te**2))),
-            rms_gal=float(np.sqrt(np.sum(test_geo.v * res_gal_te**2))),
-            rms_hybrid=float(np.sqrt(np.sum(test_geo.v * res_hyb_te**2))),
+            l1_ref=nt_ref["l1_hym"],
+            l1_gal=nt_gal["l1_hym"],
+            l1_hybrid=nt_hyb["l1_hym"],
+            rms_ref=nt_ref["rms_hym"],
+            rms_gal=nt_gal["rms_hym"],
+            rms_hybrid=nt_hyb["rms_hym"],
+            sigma_hym_curv_ref=nt_ref["sigma_hym_curv"],
+            sigma_hym_curv_gal=nt_gal["sigma_hym_curv"],
+            sigma_hym_curv=nt_hyb["sigma_hym_curv"],
+            tau_hym_curv=nt_hyb["tau_hym_curv"],
+            sigma_hym_rel=nt_hyb["sigma_hym_rel"],
+            tau_hym_rel=nt_hyb["tau_hym_rel"],
+            sigma_hym_ref_norm=nt_hyb["sigma_hym_ref_norm"],
+            normalized_metrics=dict(ref=nt_ref, galerkin=nt_gal, hybrid=nt_hyb),
         )
     return out
 
@@ -386,8 +411,18 @@ def hym_solve_line_bundle_sum_hybrid(
         for a in range(r):
             results[a]["psi"] = psis[a]
             results[a]["res_hybrid"] = res_hyb[a]
-            results[a]["l1_hybrid"] = float(np.sum(geo.v * np.abs(res_hyb[a])))
-            results[a]["rms_hybrid"] = float(np.sqrt(np.sum(geo.v * res_hyb[a] ** 2)))
+            cn_a = curvature_norm_F0(geo, Q[a].tolist())
+            nm_a = hym_residual_metrics(
+                geo.v, res_hyb[a], ref_dev=results[a]["res_ref"],
+                ref_lf0=lambda_F0(geo, Q[a].tolist()), curv_norm=cn_a, rank=1,
+            )
+            results[a]["l1_hybrid"] = nm_a["l1_hym"]
+            results[a]["rms_hybrid"] = nm_a["rms_hym"]
+            results[a]["sigma_hym_curv"] = nm_a["sigma_hym_curv"]
+            results[a]["tau_hym_curv"] = nm_a["tau_hym_curv"]
+            results[a]["sigma_hym_rel"] = nm_a["sigma_hym_rel"]
+            results[a]["tau_hym_rel"] = nm_a["tau_hym_rel"]
+            results[a]["normalized_metrics"]["hybrid"] = nm_a
 
     psi_sum_max = float(np.max(np.abs(psis.sum(axis=0))))
     out: dict[str, Any] = dict(
@@ -405,8 +440,18 @@ def hym_solve_line_bundle_sum_hybrid(
             for a in range(r):
                 results[a]["test"]["psi"] = psis_te[a]
                 results[a]["test"]["res_hybrid"] = res_te[a]
-                results[a]["test"]["l1_hybrid"] = float(np.sum(test_geo.v * np.abs(res_te[a])))
-                results[a]["test"]["rms_hybrid"] = float(np.sqrt(np.sum(test_geo.v * res_te[a] ** 2)))
+                cn_te = curvature_norm_F0(test_geo, Q[a].tolist())
+                nm_te = hym_residual_metrics(
+                    test_geo.v, res_te[a], ref_dev=results[a]["test"]["res_ref"],
+                    ref_lf0=lambda_F0(test_geo, Q[a].tolist()), curv_norm=cn_te, rank=1,
+                )
+                results[a]["test"]["l1_hybrid"] = nm_te["l1_hym"]
+                results[a]["test"]["rms_hybrid"] = nm_te["rms_hym"]
+                results[a]["test"]["sigma_hym_curv"] = nm_te["sigma_hym_curv"]
+                results[a]["test"]["tau_hym_curv"] = nm_te["tau_hym_curv"]
+                results[a]["test"]["sigma_hym_rel"] = nm_te["sigma_hym_rel"]
+                results[a]["test"]["tau_hym_rel"] = nm_te["tau_hym_rel"]
+                results[a]["test"]["normalized_metrics"]["hybrid"] = nm_te
         out["psi_sum_max_test"] = float(np.max(np.abs(psis_te.sum(axis=0))))
 
     return out

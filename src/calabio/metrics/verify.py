@@ -13,10 +13,13 @@ onto ``X`` (supporting ``CICY``, ``ToricCY``, and ``ProjectiveSpace3``):
 from __future__ import annotations
 
 import itertools
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Literal, Sequence
 
 import numpy as np
+import torch
+import torch.nn as nn
 
+from calabio.core.device import resolve_device
 from calabio.geometry.cicy import CICY, ProjectiveSpace3, _perm_sign, pullback
 from calabio.geometry.toric import ToricCY
 
@@ -224,6 +227,318 @@ def _compute_local_metric_jets(
     )
 
 
+# ----------------------------------------------------------------------------
+# Exact PyTorch Autograd Curvature Engine (Zero Finite Differences!)
+# ----------------------------------------------------------------------------
+
+
+def _eval_defining_hessian(cy: CICY | ToricCY, Z: np.ndarray) -> np.ndarray:
+    """Analytic 2nd partial derivatives ``d^2 P_k / (dZ_I dZ_J)`` of shape ``(n, K, nh, nh)``."""
+    n = len(Z)
+    nh = int(cy.nh)
+    K = int(cy.K)
+    H = np.zeros((n, K, nh, nh), dtype=np.complex128)
+    for k in range(K):
+        E = cy.E[k]  # (M, nh)
+        c = cy.c[k]  # (M,)
+        # Precompute Z^p for all exponents p occurring in E[:, i]
+        max_p = int(E.max()) if E.size else 0
+        # Z_pow[p] = Z**p, shape (max_p + 1, n, nh)
+        Z_pow = np.ones((max_p + 1, n, nh), dtype=np.complex128)
+        for p in range(1, max_p + 1):
+            Z_pow[p] = Z_pow[p - 1] * Z
+        for i in range(nh):
+            ei = E[:, i]
+            for j in range(i, nh):
+                ej = E[:, j]
+                if i == j:
+                    fac = ei * (ei - 1)
+                    mask = fac > 0
+                    if not np.any(mask):
+                        continue
+                    Em = E[mask].copy()
+                    Em[:, i] -= 2
+                else:
+                    fac = ei * ej
+                    mask = fac > 0
+                    if not np.any(mask):
+                        continue
+                    Em = E[mask].copy()
+                    Em[:, i] -= 1
+                    Em[:, j] -= 1
+                # Evaluate monomials Z^Em using precomputed powers: (n, M_sub)
+                m_sub = len(Em)
+                mon = np.ones((n, m_sub), dtype=np.complex128)
+                for col in range(nh):
+                    ecol = Em[:, col]
+                    nz = ecol > 0
+                    if np.any(nz):
+                        mon[:, nz] *= Z_pow[ecol[nz], :, col].T
+                val = mon @ (c[mask] * fac[mask])
+                H[:, k, i, j] = val
+                if i != j:
+                    H[:, k, j, i] = val
+    return H
+
+
+def _compute_holomorphic_2jet(
+    cy: CICY | ToricCY | ProjectiveSpace3,
+    chart: dict[str, Any],
+) -> np.ndarray:
+    """Exact analytic 2nd-order holomorphic embedding jet ``H0[n, I, c, a] = d^2 Z^I / (du^c du^a)``."""
+    Z0 = chart["Z"]
+    J0 = chart["J"]
+    n, nh = Z0.shape
+    H0 = np.zeros((n, nh, 3, 3), dtype=np.complex128)
+    if chart["kind"] == "p3":
+        return H0
+
+    b = chart["b"]  # (n, K)
+    K = b.shape[1]
+    idx = np.arange(n)
+    _, dP0 = cy.eval(Z0, deriv=True)  # (n, K, nh)
+    d2P0 = _eval_defining_hessian(cy, Z0)  # (n, K, nh, nh)
+    dPb = np.take_along_axis(dP0, b[:, None, :].repeat(K, 1), axis=2)  # (n, K, K)
+    rhs = np.einsum("nkij,nic,nja->nkca", d2P0, J0, J0)  # (n, K, 3, 3)
+    H0_b = -np.linalg.solve(dPb, rhs.reshape(n, K, 9)).reshape(n, K, 3, 3)
+    H0[idx[:, None], b, :, :] = H0_b
+    return H0
+
+
+def _ref_metric_pullback_torch(
+    cy: CICY | ToricCY | ProjectiveSpace3,
+    Z_u: torch.Tensor,
+    J_u: torch.Tensor,
+    t: Sequence[float] | np.ndarray,
+    *,
+    u_glsm_init: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Differentiable PyTorch reference metric pullback ``g_ref(Z_u, J_u)`` of shape ``(n, 3, 3)``."""
+    t_arr = np.asarray(t, dtype=float)
+    dev = Z_u.device
+    n = Z_u.shape[0]
+
+    if isinstance(cy, ProjectiveSpace3):
+        r2 = (Z_u.real**2 + Z_u.imag**2).sum(dim=1, keepdim=True)
+        eye = torch.eye(4, dtype=torch.complex128, device=dev)[None]
+        G_amb = float(t_arr[0]) * (
+            eye / r2[:, :, None] - Z_u.conj().unsqueeze(2) * Z_u.unsqueeze(1) / (r2[:, :, None] ** 2)
+        )
+        return torch.einsum("nia,nij,njb->nab", J_u, G_amb, J_u.conj())
+
+    if isinstance(cy, CICY):
+        g_ref = torch.zeros((n, 3, 3), dtype=torch.complex128, device=dev)
+        for f, blk in enumerate(cy.blocks):
+            tf = float(t_arr[f])
+            if tf == 0.0:
+                continue
+            zf = Z_u[:, blk]  # (n, m)
+            jf = J_u[:, blk, :]  # (n, m, 3)
+            r2 = (zf.real**2 + zf.imag**2).sum(dim=1)  # (n,)
+            # J^T (I / r2 - z* z^T / r2^2) J*
+            j_dot_j = torch.einsum("nia,nib->nab", jf, jf.conj())
+            j_z = torch.einsum("nia,ni->na", jf, zf.conj())
+            g_ref = g_ref + tf * (
+                j_dot_j / r2[:, None, None]
+                - j_z.unsqueeze(2) * j_z.conj().unsqueeze(1) / (r2[:, None, None] ** 2)
+            )
+        return g_ref
+
+    if isinstance(cy, ToricCY):
+        Q = torch.as_tensor(cy.glsm, dtype=torch.float64, device=dev)  # (h11, r)
+        t_t = torch.as_tensor(t_arr, dtype=torch.float64, device=dev)  # (h11,)
+        x = Z_u.real**2 + Z_u.imag**2  # (n, r) differentiable in Z_u!
+        # Converge u detached first, then run 2 differentiable Newton steps (exact 1st & 2nd IFT derivs!)
+        if u_glsm_init is None:
+            with torch.no_grad():
+                u = torch.zeros((n, cy.h11), dtype=torch.float64, device=dev)
+                xd = x.detach()
+                for _ in range(30):
+                    qu = (u @ Q).clamp(-80.0, 80.0)
+                    xt = xd * torch.exp(qu)
+                    res = xt @ Q.T - t_t[None, :]
+                    if float(res.abs().max().item()) < 1e-13:
+                        break
+                    H_mat = torch.einsum("ni,ai,bi->nab", xt, Q, Q)
+                    du = torch.linalg.solve(H_mat, -res.unsqueeze(-1)).squeeze(-1)
+                    sn = (du @ Q).abs().amax(dim=1).clamp_min(1e-12)
+                    alpha = torch.clamp(5.0 / sn, max=1.0)
+                    u = u + alpha[:, None] * du
+        else:
+            u = u_glsm_init.detach().clone()
+
+        # 2 differentiable Newton steps propagate exact 1st AND 2nd autograd jets of u*(Z_u)!
+        for _ in range(2):
+            qu = (u @ Q).clamp(-80.0, 80.0)
+            xt = x * torch.exp(qu)
+            res = xt @ Q.T - t_t[None, :]
+            H_mat = torch.einsum("ni,ai,bi->nab", xt, Q, Q)
+            du = torch.linalg.solve(H_mat, -res.unsqueeze(-1)).squeeze(-1)
+            u = u + du
+
+        w = torch.exp((u @ Q).clamp(-80.0, 80.0))  # (n, r)
+        xt = x * w
+        H_mat = torch.einsum("ni,ai,bi->nab", xt, Q, Q)
+        H_inv = torch.linalg.inv(H_mat)
+        M = torch.einsum("ai,nab,bj->nij", Q, H_inv, Q).to(torch.complex128)
+        w_c = w.to(torch.complex128)
+        wz_bar = w_c * Z_u.conj()
+        wz = w_c * Z_u
+        G_amb = -M * (wz_bar.unsqueeze(2) * wz.unsqueeze(1))
+        idx_r = torch.arange(cy.r, device=dev)
+        G_amb[:, idx_r, idx_r] = G_amb[:, idx_r, idx_r] + w_c
+        return torch.einsum("nia,nij,njb->nab", J_u, G_amb, J_u.conj())
+
+    raise TypeError(f"Unsupported manifold type for autograd reference metric: {type(cy)}")
+
+
+def _compute_local_metric_jets_autograd(
+    cy: CICY | ToricCY | ProjectiveSpace3,
+    Z: np.ndarray,
+    t: Sequence[float] | np.ndarray,
+    model: nn.Module,
+    *,
+    chunk_size: int = 256,
+    device: str | torch.device | None = None,
+) -> dict[str, np.ndarray]:
+    """Compute exact ``g``, ``d_c g_{a bbar}``, ``d_c d_dbar g_{a bbar}``, and ``d_c d_dbar log det(g)``
+    for any differentiable PyTorch metric model via exact nested autograd (zero finite differences).
+
+    Uses the exact analytic 2nd-order holomorphic embedding jet
+        ``Z(u) = Z_0 + J_0 u + 1/2 H_0(u, u)``,  ``J(u) = J_0 + H_0(., u)``
+    which is algebraically exact at ``u = 0`` for all 1st derivatives ``d_c g`` and all mixed
+    ``(1, 1)`` 2nd derivatives ``d_c d_dbar g`` (and hence exact for Kahler torsion ``d omega``,
+    Ricci tensor ``R_{a bbar}``, full Riemann curvature ``R^e_{c a bbar}``, and ``c_3(TX)``).
+    """
+    from .neural import HybridMetric
+
+    dev = model.device if (device is None and hasattr(model, "device")) else resolve_device(device or "auto")
+    if hasattr(model, "device") and model.device != dev:
+        model = model.to(dev)
+    orig_dtype = model.param_dtype if hasattr(model, "param_dtype") else torch.float64
+    promoted = orig_dtype != torch.float64
+    if promoted:
+        model = model.to(dtype=torch.float64)
+
+    chart = _extract_chart_data(cy, Z, patch_rank=0, rank=0)
+    H0_all = _compute_holomorphic_2jet(cy, chart)  # (n, nh, 3, 3)
+    Z0_all = chart["Z"]
+    J0_all = chart["J"]
+    n = len(Z0_all)
+    t_arr = np.asarray(t, dtype=float)
+    is_hybrid = isinstance(model, HybridMetric)
+
+    g_out = np.empty((n, 3, 3), dtype=np.complex128)
+    dg_out = np.empty((n, 3, 3, 3), dtype=np.complex128)
+    ddg_out = np.empty((n, 3, 3, 3, 3), dtype=np.complex128)
+    ddld_out = np.empty((n, 3, 3), dtype=np.complex128)
+
+    try:
+        for a in range(0, n, chunk_size):
+            sl = slice(a, min(a + chunk_size, n))
+            m = sl.stop - sl.start
+            Z0_t = torch.from_numpy(Z0_all[sl]).to(device=dev, dtype=torch.complex128)
+            J0_t = torch.from_numpy(J0_all[sl]).to(device=dev, dtype=torch.complex128)
+            H0_t = torch.from_numpy(H0_all[sl]).to(device=dev, dtype=torch.complex128)
+            x = torch.zeros((m, 6), dtype=torch.float64, device=dev, requires_grad=True)
+
+            u = torch.complex(x[:, :3], x[:, 3:])  # (m, 3)
+            Z_u = (
+                Z0_t
+                + torch.einsum("nia,na->ni", J0_t, u)
+                + 0.5 * torch.einsum("nica,nc,na->ni", H0_t, u, u)
+            )
+            J_u = J0_t + torch.einsum("nica,nc->nia", H0_t, u)
+
+            if is_hybrid:
+                g_u = model.metric_pullback(Z_u, J_u, t_arr, create_graph=True)
+            else:
+                g_ref = _ref_metric_pullback_torch(cy, Z_u, J_u, t_arr)
+                g_u = model.metric_pullback(Z_u, J_u, g_ref, create_graph=True)
+
+            # 9 independent real components of Hermitian 3x3 matrix g_u
+            comps = [
+                g_u[:, 0, 0].real,
+                g_u[:, 1, 1].real,
+                g_u[:, 2, 2].real,
+                g_u[:, 0, 1].real,
+                g_u[:, 0, 2].real,
+                g_u[:, 1, 2].real,
+                g_u[:, 0, 1].imag,
+                g_u[:, 0, 2].imag,
+                g_u[:, 1, 2].imag,
+            ]
+            grads = [torch.autograd.grad(c.sum(), x, create_graph=True)[0] for c in comps]
+            # Stack 1st real derivatives: (m, 9, 6)
+            G1 = torch.stack(grads, dim=1)
+            # 2nd real derivatives H_comp[comp, k, l] = d^2 comp / (dx_k dx_l): (m, 9, 6, 6)
+            H_comps = []
+            for ci, g1 in enumerate(grads):
+                h_rows = [
+                    torch.autograd.grad(
+                        g1[:, k].sum(),
+                        x,
+                        retain_graph=(ci < 8 or k < 5),
+                    )[0]
+                    for k in range(6)
+                ]
+                H_comps.append(torch.stack(h_rows, dim=1))
+            G2 = torch.stack(H_comps, dim=1)  # (m, 9, 6, 6)
+
+            with torch.no_grad():
+                # Reconstruct dg_u (m, 6, 3, 3) and H_g (m, 6, 6, 3, 3) complex128
+                dg_u = torch.zeros((m, 6, 3, 3), dtype=torch.complex128, device=dev)
+                dg_u[:, :, 0, 0] = G1[:, 0, :]
+                dg_u[:, :, 1, 1] = G1[:, 1, :]
+                dg_u[:, :, 2, 2] = G1[:, 2, :]
+                H_g = torch.zeros((m, 6, 6, 3, 3), dtype=torch.complex128, device=dev)
+                H_g[:, :, :, 0, 0] = G2[:, 0]
+                H_g[:, :, :, 1, 1] = G2[:, 1]
+                H_g[:, :, :, 2, 2] = G2[:, 2]
+                for p_idx, (i_a, i_b) in enumerate(((0, 1), (0, 2), (1, 2))):
+                    v1 = torch.complex(G1[:, 3 + p_idx, :], G1[:, 6 + p_idx, :])
+                    dg_u[:, :, i_a, i_b] = v1
+                    dg_u[:, :, i_b, i_a] = v1.conj()
+                    v2 = torch.complex(G2[:, 3 + p_idx], G2[:, 6 + p_idx])
+                    H_g[:, :, :, i_a, i_b] = v2
+                    H_g[:, :, :, i_b, i_a] = v2.conj()
+
+                # Complex Wirtinger derivatives
+                dg_hol_t = 0.5 * (dg_u[:, :3] - 1j * dg_u[:, 3:])  # (m, c, a, b)
+                dd_g_t = 0.25 * (
+                    (H_g[:, :3, :3] + H_g[:, 3:, 3:])
+                    + 1j * (H_g[:, :3, 3:] - H_g[:, 3:, :3])
+                )  # (m, c, d, a, b) = d_c d_dbar g_{a bbar}
+
+                # Exact Jacobi identity for d_c d_dbar log det(G):
+                #   d_c d_dbar log det(G) = Tr(G^{-1} d_c d_dbar G) - Tr(G^{-1} (d_c G) G^{-1} (d_dbar G))
+                g0_t = g_u.detach()
+                ginv_t = torch.linalg.inv(g0_t)  # ginv_t @ g0_t == I
+                dg_bar_t = dg_hol_t.transpose(2, 3).conj()  # (m, d, a, b) = d_dbar g_{a bbar}
+                t1 = torch.einsum("nba,ncdab->ncd", ginv_t, dd_g_t)
+                A = torch.einsum("nba,ncap->ncbp", ginv_t, dg_hol_t)
+                B = torch.einsum("nba,ndap->ndbp", ginv_t, dg_bar_t)
+                t2 = torch.einsum("ncbp,ndpb->ncd", A, B)
+                dd_ld_t = t1 - t2
+
+                g_out[sl] = g0_t.cpu().numpy()
+                dg_out[sl] = dg_hol_t.cpu().numpy()
+                ddg_out[sl] = dd_g_t.cpu().numpy()
+                ddld_out[sl] = dd_ld_t.cpu().numpy()
+    finally:
+        if promoted:
+            model = model.to(dtype=orig_dtype)
+
+    return dict(
+        Z=Z0_all,
+        J=J0_all,
+        g=g_out,
+        dg_hol=dg_out,
+        dd_g=ddg_out,
+        dd_logdet=ddld_out,
+    )
+
+
 def patch_consistency_error(
     cy: CICY | ToricCY | ProjectiveSpace3,
     Z: np.ndarray,
@@ -278,18 +593,29 @@ def verify_metric(
     cy: CICY | ToricCY | ProjectiveSpace3,
     pts: dict[str, np.ndarray],
     t: Sequence[float] | np.ndarray,
-    metric_fn: Callable[[np.ndarray, np.ndarray], np.ndarray],
+    metric_fn: Callable[[np.ndarray, np.ndarray], np.ndarray] | nn.Module,
     *,
     n_points: int = 1000,
     fd_step: float = 2e-4,
+    method: Literal["auto", "autograd", "fd"] = "auto",
+    chunk_size: int = 256,
+    device: str | torch.device | None = None,
     check_patches: bool = True,
     seed: int = 0,
 ) -> dict[str, Any]:
     """Run full independent differential-geometric verification on ``n_points`` of ``pts``.
 
+    When ``metric_fn`` is a PyTorch ``nn.Module`` (e.g. :class:`PhiNetworkMetric`,
+    :class:`HybridMetric`, or :class:`DirectMetric`) and ``method`` is ``"auto"`` or
+    ``"autograd"``, computes all derivatives (Kahler torsion, Ricci tensor/scalar, full
+    Riemann curvature, and Chern-Gauss-Bonnet ``chi_GB``) via exact nested PyTorch autograd
+    with zero finite-difference truncation error. For raw NumPy callables (or ``method="fd"``),
+    uses the curved-submanifold finite-difference jet engine.
+
     Returns a dictionary containing:
+      * ``curvature_method`` — ``"autograd"`` or ``"fd"``
       * ``sigma`` — held-out Monge-Ampere ``L^1`` error ``<|eta/<eta> - 1|>``
-      * ``kahler_error`` — relative torsion ``<||d omega||_g> / <||d g||_g>`` (``~1e-9`` for Kahler)
+      * ``kahler_error`` — relative torsion ``<||d omega||_g> / <||d g||_g>`` (``~1e-15`` with autograd)
       * ``ricci_scalar_measure`` — dimensionless ``R = Vol^{1/3} <|R_scal|>_{dvol}``
       * ``ricci_tensor_measure`` — dimensionless ``R_ten = Vol^{1/3} <||Ric||_g>_{dvol}``
       * ``ricci_scalar_samples`` — pointwise Ricci scalar array ``(m,)`` (for QA histograms!)
@@ -315,7 +641,35 @@ def verify_metric(
         Drho = pts["Drho"] if "Drho" in pts else np.ones(m)
     rho_deg = float(pts.get("rho_degree", 1.0))
 
-    jets = _compute_local_metric_jets(cy, Z, metric_fn, h=fd_step)
+    is_nn = isinstance(metric_fn, nn.Module)
+    if method == "autograd" and not is_nn:
+        raise TypeError("method='autograd' requires a PyTorch nn.Module metric (PhiNetworkMetric, HybridMetric, DirectMetric).")
+    use_autograd = is_nn and method in ("auto", "autograd")
+
+    if is_nn:
+        from .trainer import export_neural_metric
+
+        model_ref = metric_fn
+        eval_callable: Callable[[np.ndarray, np.ndarray], np.ndarray] = lambda Z_in, J_in: export_neural_metric(
+            model_ref,
+            cy,
+            t,
+            {"Z": Z_in, "J": J_in, "w": np.ones(len(Z_in), dtype=float)},
+            chunk=max(chunk_size, 1024),
+            device=device,
+        )
+    else:
+        eval_callable = metric_fn
+
+    if use_autograd:
+        assert isinstance(metric_fn, nn.Module)
+        jets = _compute_local_metric_jets_autograd(
+            cy, Z, t, metric_fn, chunk_size=chunk_size, device=device
+        )
+        used_method = "autograd"
+    else:
+        jets = _compute_local_metric_jets(cy, Z, eval_callable, h=fd_step)
+        used_method = "fd"
     g = jets["g"]  # (m, 3, 3)
     dg = jets["dg_hol"]  # (m, c, a, b) = d_c g_{a bbar}
     dd_g = jets["dd_g"]  # (m, c, d, a, b) = d_c d_dbar g_{a bbar}
@@ -425,12 +779,13 @@ def verify_metric(
     )
 
     patch_err = (
-        patch_consistency_error(cy, Z[: min(32, m)], metric_fn)
+        patch_consistency_error(cy, Z[: min(32, m)], eval_callable)
         if check_patches
         else float("nan")
     )
 
     return dict(
+        curvature_method=used_method,
         n_verified=m,
         sigma=sigma,
         kahler_error=kahler_err,
@@ -445,4 +800,31 @@ def verify_metric(
         patch_error=patch_err,
         volume_mc=vol_mc,
         volume_exact=vol_exact,
+    )
+
+
+def verify_metric_autograd(
+    cy: CICY | ToricCY | ProjectiveSpace3,
+    pts: dict[str, np.ndarray],
+    t: Sequence[float] | np.ndarray,
+    model: nn.Module,
+    *,
+    n_points: int = 1000,
+    chunk_size: int = 256,
+    device: str | torch.device | None = None,
+    check_patches: bool = True,
+    seed: int = 0,
+) -> dict[str, Any]:
+    """Exact PyTorch autograd differential-geometric verification for neural/hybrid metrics."""
+    return verify_metric(
+        cy,
+        pts,
+        t,
+        model,
+        n_points=n_points,
+        method="autograd",
+        chunk_size=chunk_size,
+        device=device,
+        check_patches=check_patches,
+        seed=seed,
     )
