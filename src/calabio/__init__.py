@@ -2,9 +2,12 @@
 from .bases import FactorLevels, ProductBasis, TensorBasis
 from .bundles import (
     ExtensionBundle,
+    GeometryAwareFeatures,
     LineBundleSum,
     MODEL,
     MonadBundle,
+    NeuralLineBundleHarmonicSolver,
+    NeuralMonadHarmonicSolver,
     TangentBundle,
     VectorBundle,
     ambient_zero_modes,
@@ -13,11 +16,21 @@ from .bundles import (
     field_metric,
     harmonic_projection,
     holomorphic_yukawa,
+    line_bundle_representatives,
+    monad_representatives,
+    nonabelian_field_metric,
+    nonabelian_holomorphic_yukawa,
     physical_yukawa,
     quintic_euler_su3_monad,
     quintic_su3_monad,
     quintic_su4_monad,
     search_line_bundle_models,
+    solve_harmonic_line_bundle,
+    solve_harmonic_monad,
+    verify_dbar_closure,
+    verify_harmonicity,
+    verify_yukawa_symmetry,
+    yukawa_error_budget,
     yukawa_invariants,
 )
 from .core import (
@@ -118,7 +131,7 @@ from .pipelines import (
 )
 from .plotting import generate_all_figures
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "Ansatz",
@@ -134,6 +147,7 @@ __all__ = [
     "FactorLevels",
     "Form01Basis",
     "Geometry",
+    "GeometryAwareFeatures",
     "H0",
     "HybridMetric",
     "LineBundleSum",
@@ -143,6 +157,8 @@ __all__ = [
     "MetricDataset",
     "MetricModel",
     "MonadBundle",
+    "NeuralLineBundleHarmonicSolver",
+    "NeuralMonadHarmonicSolver",
     "NeuralMetricDataset",
     "NeuralScalarPotential",
     "NonAbelianHYMDataset",
@@ -188,6 +204,7 @@ __all__ = [
     "lambda_F0",
     "lambda_F_from_stencil",
     "laplacian_matrices",
+    "line_bundle_representatives",
     "load_metric_checkpoint",
     "load_point_cloud",
     "lobpcg_generalized",
@@ -196,7 +213,10 @@ __all__ = [
     "make_quotient_points",
     "make_toric_points",
     "manifold_signature",
+    "monad_representatives",
     "neural_diagnostics",
+    "nonabelian_field_metric",
+    "nonabelian_holomorphic_yukawa",
     "optimize",
     "patch_consistency_error",
     "physical_yukawa",
@@ -215,6 +235,8 @@ __all__ = [
     "schoen",
     "search_line_bundle_models",
     "slope_zero_t",
+    "solve_harmonic_line_bundle",
+    "solve_harmonic_monad",
     "spectrum",
     "tempered_resample",
     "tetraquadric",
@@ -223,8 +245,12 @@ __all__ = [
     "train_neural_metric",
     "train_nonabelian_hym",
     "verify_bundle_metric_covariance",
+    "verify_dbar_closure",
+    "verify_harmonicity",
     "verify_metric",
+    "verify_yukawa_symmetry",
     "weyl_diagnostics",
     "weyl_law_count",
+    "yukawa_error_budget",
     "yukawa_invariants",
 ]
