@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "calabio"
-version = "0.4.0"
+version = "0.5.0"
 description = "Numerical Calabi-Yau metrics, differential operators, HYM bundles, and physical Yukawa couplings on CICYs."
 readme = "README.md"
 requires-python = ">=3.10"

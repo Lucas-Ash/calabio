@@ -261,30 +261,31 @@ def local_wirtinger_hessian(
     n = Z.shape[0]
     real_dtype = Z.real.dtype
     dev = Z.device
-    # 6 real local coordinates u = (xi_0, xi_1, xi_2, eta_0, eta_1, eta_2)
-    u = torch.zeros((n, 6), dtype=real_dtype, device=dev, requires_grad=True)
-    zeta = torch.complex(u[:, :3], u[:, 3:])  # (n, 3)
-    Z_loc = Z + torch.einsum("nma,na->nm", J, zeta)  # (n, nh)
-    phi_vals = phi_fn(Z_loc)  # (n,)
+    with torch.enable_grad():
+        # 6 real local coordinates u = (xi_0, xi_1, xi_2, eta_0, eta_1, eta_2)
+        u = torch.zeros((n, 6), dtype=real_dtype, device=dev, requires_grad=True)
+        zeta = torch.complex(u[:, :3], u[:, 3:])  # (n, 3)
+        Z_loc = Z + torch.einsum("nma,na->nm", J, zeta)  # (n, nh)
+        phi_vals = phi_fn(Z_loc)  # (n,)
 
-    # First derivative w.r.t. u (sum over batch since each row is independent!)
-    g_u = torch.autograd.grad(
-        phi_vals.sum(),
-        u,
-        create_graph=True,
-        retain_graph=True,
-    )[0]  # (n, 6)
-
-    # 6 backward passes for the 6 columns of the real 6x6 Hessian
-    H_cols = []
-    for k in range(6):
-        hk = torch.autograd.grad(
-            g_u[:, k].sum(),
+        # First derivative w.r.t. u (sum over batch since each row is independent!)
+        g_u = torch.autograd.grad(
+            phi_vals.sum(),
             u,
-            create_graph=create_graph,
-            retain_graph=(k < 5) or create_graph,
+            create_graph=True,
+            retain_graph=True,
         )[0]  # (n, 6)
-        H_cols.append(hk)
+
+        # 6 backward passes for the 6 columns of the real 6x6 Hessian
+        H_cols = []
+        for k in range(6):
+            hk = torch.autograd.grad(
+                g_u[:, k].sum(),
+                u,
+                create_graph=create_graph,
+                retain_graph=(k < 5) or create_graph,
+            )[0]  # (n, 6)
+            H_cols.append(hk)
     H = torch.stack(H_cols, dim=2)  # (n, 6, 6)
 
     H_xx = H[:, :3, :3]

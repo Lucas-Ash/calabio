@@ -817,3 +817,349 @@ def plot_qa_phase3_metric_zoo_and_kahler(
     ax2.legend(fontsize=7.6, loc="center left")
 
     return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 10: Phase 4 — Standard Embedding (V = TX, SU(3)) Non-Abelian HYM Verification
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase4_standard_embedding(
+    history: list[dict[str, Any]],
+    ref_curv: dict[str, Any],
+    hym_curv: dict[str, Any],
+    v_weights: np.ndarray,
+    g_cy_floor_l1: float,
+    geod_before: float,
+    geod_after: float,
+    cov_err: float,
+    output_path: str | Path,
+) -> Path:
+    """Visual proof of exact SU(3) Standard Embedding (V = TX) HYM convergence & recovery of g_CY."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Two-stage AdamW -> fp64 L-BFGS trajectory vs exact g_CY Ricci floor
+    times = [h["time"] for h in history]
+    l1s = [h["l1_hym"] for h in history]
+    stages = [h["stage"] for h in history]
+    adam_idx = [i for i, s in enumerate(stages) if s in ("init", "adam")]
+    lbfgs_idx = [i for i, s in enumerate(stages) if s == "lbfgs"]
+
+    ax1.axhline(
+        ref_curv["l1_hym"],
+        ls="--",
+        lw=1.3,
+        color="#d62728",
+        alpha=0.75,
+        label=rf"Ref $H_0 = g_{{\mathrm{{FS}}}}^{{\mathrm{{flat}}}}$ ($L^1 = {ref_curv['l1_hym']:.2f}$)",
+    )
+    ax1.axhline(
+        g_cy_floor_l1,
+        ls=":",
+        lw=1.6,
+        color="#2ca02c",
+        label=rf"Background $g_{{\mathrm{{CY}}}}$ Ricci floor ($L^1 = {g_cy_floor_l1:.2f}$)",
+    )
+    if adam_idx:
+        ax1.plot(
+            [times[i] for i in adam_idx],
+            [l1s[i] for i in adam_idx],
+            "o-",
+            lw=2.0,
+            ms=5,
+            color="#ff7f0e",
+            label="Stage 1: AdamW (fp64)",
+        )
+    if lbfgs_idx:
+        start_i = adam_idx[-1] if adam_idx else lbfgs_idx[0]
+        seg = [start_i] + lbfgs_idx if start_i != lbfgs_idx[0] else lbfgs_idx
+        ax1.plot(
+            [times[i] for i in seg],
+            [l1s[i] for i in seg],
+            "s-",
+            lw=2.2,
+            ms=5,
+            color="#1f77b4",
+            label="Stage 2: L-BFGS (fp64)",
+        )
+        if adam_idx:
+            ax1.axvline(times[start_i], ls="-.", lw=1.0, color="#555", alpha=0.6)
+
+    ax1.set_yscale("log")
+    ax1.set_xlabel("Training wall-clock time (s)")
+    ax1.set_ylabel(r"Held-out $\langle \|\Lambda F(H) - \mu\mathbb{I}\|_F \rangle_{\mathrm{dvol}}$")
+    ax1.set_title(r"QA-10a: Quintic Standard Embedding $V = TX$ ($SU(3)$ HYM)")
+    ax1.grid(True, which="both", alpha=0.3)
+    ax1.legend(fontsize=7.8, loc="upper right")
+
+    # Panel 2: Pointwise ||Lambda F||_F collapse histogram + g_CY recovery box
+    n0 = ref_curv["pointwise_norm"]
+    n1 = hym_curv["pointwise_norm"]
+    lim = float(np.percentile(n0, 97))
+    bins = np.linspace(0.0, lim, 48)
+    ax2.hist(
+        n0,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.42,
+        color="#d62728",
+        edgecolor="#d62728",
+        lw=1.0,
+        label=rf"Ref $H_0$: $L^1 = {ref_curv['l1_hym']:.2f}$",
+    )
+    ax2.hist(
+        n1,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.58,
+        color="#1f77b4",
+        edgecolor="#1f77b4",
+        lw=1.0,
+        label=rf"Solved $H_{{\mathrm{{HYM}}}}$: $L^1 = {hym_curv['l1_hym']:.2f}$",
+    )
+    ax2.axvline(0.0, ls="--", lw=1.4, color="black", label=r"Exact HYM ($\Lambda F = 0$)")
+    info = (
+        f"SU(3) Standard Embedding Checks:\n"
+        f"  L1 drop:   {ref_curv['l1_hym']:.2f} -> {hym_curv['l1_hym']:.2f} "
+        f"({(1.0 - hym_curv['l1_hym']/ref_curv['l1_hym'])*100:.1f}%)\n"
+        f"  d_geod(H, c g_CY): {geod_before:.3f} -> {geod_after:.3f}\n"
+        f"  |det H/det H0 - 1|: {hym_curv['det_ratio_max_err']:.1e}\n"
+        f"  patch cov err:      {cov_err:.1e}"
+    )
+    ax2.text(
+        0.97,
+        0.58,
+        info,
+        transform=ax2.transAxes,
+        ha="right",
+        va="top",
+        fontsize=7.2,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.35", fc="#f7f9fc", ec="#88a"),
+    )
+    ax2.set_xlabel(r"Pointwise non-abelian curvature $\|\Lambda F(H)\|_F$")
+    ax2.set_ylabel("Volume-weighted density")
+    ax2.set_title(r"QA-10b: Non-Abelian Curvature Collapse & $g_{\mathrm{CY}}$ Recovery")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.0, loc="upper right")
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 11: Phase 4 — Hybrid Galerkin + Neural Strong-Form Line-Bundle HYM
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase4_hybrid_line_bundle_hym(
+    bundle_labels: list[str],
+    l1_ref: list[float],
+    l1_gal2: list[float],
+    l1_gal3: list[float],
+    l1_hybrid: list[float],
+    l3_res_ref: np.ndarray,
+    l3_res_gal3: np.ndarray,
+    l3_res_hyb: np.ndarray,
+    v_weights: np.ndarray,
+    psi_sum_max: float,
+    output_path: str | Path,
+) -> Path:
+    """Compare Reference, Galerkin J=2/J=3, and Hybrid Galerkin+Neural HYM on Tetraquadric."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Grouped bar chart across L1, L2, L3
+    x = np.arange(len(bundle_labels))
+    w = 0.20
+    b1 = ax1.bar(x - 1.5 * w, l1_ref, width=w, color="#d62728", alpha=0.80, edgecolor="#222", lw=0.6, label=r"Reference $H_0$")
+    b2 = ax1.bar(x - 0.5 * w, l1_gal2, width=w, color="#ff7f0e", alpha=0.85, edgecolor="#222", lw=0.6, label=r"Galerkin $J=2$")
+    b3 = ax1.bar(x + 0.5 * w, l1_gal3, width=w, color="#1f77b4", alpha=0.85, edgecolor="#222", lw=0.6, label=r"Galerkin $J=3$")
+    b4 = ax1.bar(x + 1.5 * w, l1_hybrid, width=w, color="#2ca02c", alpha=0.92, edgecolor="#222", lw=0.6, label=r"Hybrid ($J=3$ + Neural)")
+
+    for bars in (b1, b2, b3, b4):
+        for bar in bars:
+            h = bar.get_height()
+            ax1.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                h + 0.12,
+                f"{h:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=6.9,
+                fontweight="bold",
+            )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(bundle_labels, fontsize=8.4)
+    ax1.set_ylim(0.0, max(l1_ref) * 1.25)
+    ax1.set_ylabel(r"Held-out strong-form HYM $\langle |\Lambda F - c| \rangle_{\mathrm{dvol}}$")
+    ax1.set_title(r"QA-11a: Line-Bundle HYM Accuracy (Galerkin vs. Hybrid Neural)")
+    ax1.grid(True, axis="y", alpha=0.3)
+    ax1.legend(fontsize=7.6, loc="upper left", ncol=2)
+
+    # Panel 2: Pointwise (Lambda F - c) collapse on L3
+    lim = float(np.percentile(np.abs(l3_res_ref), 98))
+    bins = np.linspace(-lim, lim, 52)
+    ax2.hist(
+        l3_res_ref,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.32,
+        color="#d62728",
+        edgecolor="#d62728",
+        lw=0.9,
+        label=rf"Ref $H_0$ ($L^1 = {l1_ref[2]:.2f}$)",
+    )
+    ax2.hist(
+        l3_res_gal3,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.40,
+        color="#1f77b4",
+        edgecolor="#1f77b4",
+        lw=0.9,
+        label=rf"Galerkin $J=3$ ($L^1 = {l1_gal3[2]:.2f}$)",
+    )
+    ax2.hist(
+        l3_res_hyb,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.60,
+        color="#2ca02c",
+        edgecolor="#2ca02c",
+        lw=1.0,
+        label=rf"Hybrid $J=3$+NN ($L^1 = {l1_hybrid[2]:.2f}$)",
+    )
+    ax2.axvline(0.0, ls="--", lw=1.4, color="black", label=r"Exact HYM ($\Lambda F = c$)")
+    ax2.text(
+        0.03,
+        0.72,
+        f"$c_1(V) = 0$ gauge check:\n$\\max|\\sum_{{a=1}}^3 \\psi_a| = {psi_sum_max:.1e}$",
+        transform=ax2.transAxes,
+        fontsize=7.8,
+        bbox=dict(boxstyle="round,pad=0.32", fc="#f7f9fc", ec="#88a"),
+    )
+    ax2.set_xlabel(r"Held-out HYM residual $\Lambda F - c$ on $L_3 = \mathcal{O}(-1,2,2,-1)$")
+    ax2.set_ylabel("Volume-weighted density")
+    ax2.set_title(r"QA-11b: Strong-Form HYM Residual Collapse on $L_3$")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=7.6, loc="upper right")
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 12: Phase 4 — SU(3) Monad Bundle HYM & Generalized Donaldson Flow
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase4_monad_su3_hym(
+    donaldson_ladder: list[dict[str, Any]],
+    ref_curv: dict[str, Any],
+    don_best_curv: dict[str, Any],
+    neural_curv: dict[str, Any],
+    v_weights: np.ndarray,
+    topo_summary: dict[str, Any],
+    cov_err: float,
+    output_path: str | Path,
+) -> Path:
+    """Visualize Donaldson k-ladder (Wang's theorem) and Neural SU(3) HYM on Quintic Monad."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Bar comparison of Ref H0 -> Donaldson k=2,3,4 -> Neural SU(3) HYM
+    labels = ["Ref H0"] + [f"Don k={d['k']}\n(N={d['N_eff']})" for d in donaldson_ladder] + ["Neural\nSU(3) HYM"]
+    l1_vals = [ref_curv["l1_hym"]] + [d["l1_hym"] for d in donaldson_ladder] + [neural_curv["l1_hym"]]
+    rms_vals = [ref_curv["rms_hym"]] + [d["rms_hym"] for d in donaldson_ladder] + [neural_curv["rms_hym"]]
+    cols = ["#d62728"] + ["#ff9896", "#ff7f0e", "#9467bd"][: len(donaldson_ladder)] + ["#1f77b4"]
+
+    x = np.arange(len(labels))
+    bars = ax1.bar(x, l1_vals, width=0.58, color=cols, alpha=0.88, edgecolor="#222", lw=0.7, label=r"$L^1$ HYM norm")
+    ax1.plot(x, rms_vals, "ko--", lw=1.4, ms=5, label=r"RMS HYM norm")
+    for bar, val in zip(bars, l1_vals):
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            val * 0.52,
+            f"{val:.2f}",
+            ha="center",
+            va="center",
+            fontsize=8.2,
+            fontweight="bold",
+            color="white",
+        )
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=8.0)
+    ax1.set_ylim(0.0, max(rms_vals) * 1.22)
+    ax1.set_ylabel(r"Held-out $\Lambda F(H)$ norm")
+    ax1.set_title(r"QA-12a: Quintic $SU(3)$ Monad — Donaldson $k$-Ladder vs. Neural HYM")
+    ax1.grid(True, axis="y", alpha=0.3)
+    ax1.legend(fontsize=8.0, loc="upper right")
+
+    # Panel 2: Pointwise ||Lambda F||_F histogram (Ref H0, Donaldson k_max, Neural SU(3) HYM)
+    n0 = ref_curv["pointwise_norm"]
+    nd = don_best_curv["pointwise_norm"]
+    nn = neural_curv["pointwise_norm"]
+    lim = float(np.percentile(n0, 97))
+    bins = np.linspace(0.0, lim, 46)
+    ax2.hist(
+        n0,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.35,
+        color="#d62728",
+        edgecolor="#d62728",
+        lw=0.9,
+        label=rf"Ref $H_0$ ($L^1 = {ref_curv['l1_hym']:.2f}$)",
+    )
+    ax2.hist(
+        nd,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.40,
+        color="#ff7f0e",
+        edgecolor="#ff7f0e",
+        lw=0.9,
+        label=rf"Donaldson $k={donaldson_ladder[-1]['k']}$ ($L^1 = {don_best_curv['l1_hym']:.2f}$)",
+    )
+    ax2.hist(
+        nn,
+        bins=bins,
+        weights=v_weights,
+        density=True,
+        alpha=0.58,
+        color="#1f77b4",
+        edgecolor="#1f77b4",
+        lw=1.0,
+        label=rf"Neural $SU(3)$ HYM ($L^1 = {neural_curv['l1_hym']:.2f}$)",
+    )
+    ax2.axvline(0.0, ls="--", lw=1.4, color="black", label=r"Exact HYM ($\Lambda F = 0$)")
+    info = (
+        f"SU(3) Monad O(1)^5 -> O(2)+O(3):\n"
+        f"  c2(V).J = {int(round(topo_summary['c2_V'][0]))} <= {int(round(topo_summary['c2_TX'][0]))} (N_gen={int(round(topo_summary['n_gen']))})\n"
+        f"  min sigma(f) = {topo_summary['min_sv']:.3f} (exact)\n"
+        f"  |det H/det H0 - 1|: {neural_curv['det_ratio_max_err']:.1e}\n"
+        f"  patch+pivot cov:    {cov_err:.1e}"
+    )
+    ax2.text(
+        0.97,
+        0.52,
+        info,
+        transform=ax2.transAxes,
+        ha="right",
+        va="top",
+        fontsize=7.2,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.35", fc="#f7f9fc", ec="#88a"),
+    )
+    ax2.set_xlabel(r"Pointwise non-abelian curvature $\|\Lambda F(H)\|_F$")
+    ax2.set_ylabel("Volume-weighted density")
+    ax2.set_title(r"QA-12b: Non-Abelian Monad Curvature Collapse & Gauge Covariance")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=7.6, loc="upper right")
+
+    return _save_fig(fig, output_path)

@@ -11,6 +11,7 @@ def main() -> None:
                 "-v",
                 "tests/test_qa_visual_diagnostics.py",
                 "tests/test_qa_phase3_neural_metrics.py",
+                "tests/test_qa_phase4_bundles_and_hym.py",
             ]
         )
     )

@@ -1,4 +1,4 @@
-"""Heterotic line-bundle models, cohomology, zero modes, and Yukawa couplings."""
+"""Heterotic vector bundles, cohomology, zero modes, and Yukawa couplings."""
 from .cohomology import (
     KAPPA_TQ,
     ModelCandidate,
@@ -10,6 +10,17 @@ from .cohomology import (
     search_line_bundle_models,
     slope,
     tetraquadric_intersection_tensor,
+)
+from .definitions import (
+    ExtensionBundle,
+    LineBundleSum,
+    MonadBundle,
+    TangentBundle,
+    VectorBundle,
+    bicubic_su3_monad,
+    quintic_euler_su3_monad,
+    quintic_su3_monad,
+    quintic_su4_monad,
 )
 from .yukawas import (
     field_metric,
@@ -29,11 +40,17 @@ from .zero_modes import (
 )
 
 __all__ = [
+    "ExtensionBundle",
     "KAPPA_TQ",
+    "LineBundleSum",
     "MODEL",
     "ModelCandidate",
+    "MonadBundle",
+    "TangentBundle",
+    "VectorBundle",
     "ambient_zero_modes",
     "apply_projection",
+    "bicubic_su3_monad",
     "c2_vector",
     "classify_line_bundle",
     "dbar_primitive_P1",
@@ -47,6 +64,9 @@ __all__ = [
     "inv_sqrt",
     "kappa_coeffs",
     "physical_yukawa",
+    "quintic_euler_su3_monad",
+    "quintic_su3_monad",
+    "quintic_su4_monad",
     "search_line_bundle_models",
     "slope",
     "tetraquadric_intersection_tensor",

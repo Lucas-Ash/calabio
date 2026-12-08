@@ -13,8 +13,8 @@ calabio/
 │   ├── io/                         # Provenance-stamped HDF5 point clouds & SafeTensors checkpoints
 │   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric
 │   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
-│   ├── operators/                  # Background Geometry, Galerkin scalar Laplacian, HYM Poisson solver
-│   ├── bundles/                    # Cohomology, Koszul model search, zero modes, Yukawa couplings
+│   ├── operators/                  # Background Geometry, Galerkin Laplacian, abelian/hybrid & non-abelian SU(r) HYM
+│   ├── bundles/                    # VectorBundle (LineBundleSum, TangentBundle, Monad, Extension), cohomology, Yukawas
 │   ├── pipelines/                  # End-to-end metric & physics workflow orchestration
 │   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
 ├── scripts/                        # Thin CLI wrappers matching the original exercise workflows
@@ -33,13 +33,13 @@ pip install -e ".[dev]"
 
 ## Running the QA Suite & Live Visual QA Graphs
 
-The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification) and generates **9 live compliance verification graphs** into `figures/qa/`:
+The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow) and generates **12 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
-# Run the complete QA suite (76 tests, CPU + CUDA if available)
+# Run the complete QA suite (83 tests, CPU + CUDA if available)
 pytest
 
-# Regenerate only the 9 live visual QA graphs into figures/qa/
+# Regenerate only the 12 live visual QA graphs into figures/qa/
 python scripts/generate_qa_figures.py
 ```
 
@@ -53,6 +53,9 @@ Generated live visual QA graphs in `figures/qa/`:
 7. `qa_07_ricci_flat_and_hym_live_qa.png` — Live Ricci-flat concentration ($\eta/\langle\eta\rangle \to 1$) & HYM curvature collapse ($\Lambda F \to c$).
 8. `qa_08_phase3_quintic_phi_network.png` — Two-stage `AdamW (fp32) -> L-BFGS (fp64)` Fermat Quintic $\Phi$-network convergence, direct Ricci curvature collapse ($\mathcal{R}: 44.5 \to 4.6$), exact Kählerity ($\|d\omega\| \sim 10^{-7}$), and Chern–Gauss–Bonnet ($\chi_{\text{GB}} = -207 \pm 14$ vs exact $-200$).
 9. `qa_09_phase3_metrics_and_verify.png` — Multi-architecture comparison (`FS/GLSM`, `Algebraic+Donaldson`, `PhiNet`, `Hybrid`, `Direct`) across Tetraquadric & toric $\mathbb{P}_{11222}[8]$, plus exact Kählerity vs non-Kähler `DirectMetric` drift.
+10. `qa_10_phase4_standard_embedding_hym.png` — Quintic standard embedding $V = TX$ ($SU(3)$) non-abelian HYM convergence ($31.43 \to 8.29$, beating $g_{\text{CY}}$ floor), geodesic recovery of $c \cdot g_{\text{CY}}$ ($0.339 \to 0.064$), $\det H = \det H_0$ ($1.8\times 10^{-15}$), and patch covariance ($1.5\times 10^{-10}$).
+11. `qa_11_phase4_hybrid_line_bundle_hym.png` — Tetraquadric hybrid Galerkin $J=3$ + neural strong-form line-bundle HYM across $L_1, L_2, L_3$ with exact $c_1(V) = 0$ gauge ($\max|\sum \psi_a| = 5.6\times 10^{-17}$).
+12. `qa_12_phase4_monad_su3_hym_and_donaldson.png` — Quintic $SU(3)$ monad $\mathcal{O}(1)^5 \to \mathcal{O}(2)\oplus\mathcal{O}(3)$: nullspace-quotiented Donaldson balanced $k$-ladder ($k = 2, 3, 4$) vs. neural $SU(3)$ HYM, with $1.8\times 10^{-15}$ determinant preservation and $9.9\times 10^{-16}$ simultaneous patch+pivot covariance.
 
 ## Exercises & CLI Workflows
 
