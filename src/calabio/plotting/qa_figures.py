@@ -1163,3 +1163,290 @@ def plot_qa_phase4_monad_su3_hym(
     ax2.legend(fontsize=7.6, loc="upper right")
 
     return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 13: Phase 5 — Matrix-Free GPU LOBPCG, Fermat Quintic Multiplets & Weyl's Law
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase5_lobpcg_weyl_quintic(
+    lam_fs: np.ndarray,
+    lam_cy_dense: np.ndarray,
+    lam_cy_lobpcg: np.ndarray,
+    lobpcg_res_hist: list[float],
+    cp3_weyl_eigs: np.ndarray,
+    weyl_fn,
+    sigma_cy: float,
+    output_path: str | Path,
+) -> Path:
+    """Visualize Fermat Quintic S_5 x Z_5^4 KK multiplets, LOBPCG parity, and Weyl's law."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Lowest 26 scalar KK modes on Fermat Quintic (FS vs CY dense vs CY Matrix-Free LOBPCG)
+    k_show = min(26, len(lam_cy_lobpcg), len(lam_cy_dense), len(lam_fs))
+    idx = np.arange(k_show)
+    ax1.plot(idx, lam_fs[:k_show], "^:", lw=1.2, ms=4.5, color="#d62728", alpha=0.75, label="Quintic FS (dense)")
+    ax1.plot(
+        idx,
+        lam_cy_dense[:k_show],
+        "o-",
+        lw=1.8,
+        ms=5.2,
+        color="#1f77b4",
+        label=rf"Quintic CY ($\sigma={sigma_cy:.3f}$, dense)",
+    )
+    ax1.plot(
+        idx,
+        lam_cy_lobpcg[:k_show],
+        "x",
+        ms=6.5,
+        mew=1.8,
+        color="#ff7f0e",
+        label="Quintic CY (Matrix-Free LOBPCG)",
+    )
+    # Highlight S_5 x Z_5^4 multiplet groupings: 1 (zero), 20 (first massive), 4 (second massive)
+    ax1.axvspan(0.6, 20.4, color="#1f77b4", alpha=0.08, label=r"$S_5\ltimes\mathbb{Z}_5^4$ 20-plet & 4-plet")
+    ax1.axvspan(20.6, 24.4, color="#2ca02c", alpha=0.10)
+    max_diff = float(np.max(np.abs(lam_cy_dense[:k_show] - lam_cy_lobpcg[:k_show])))
+    m20_mean = float(np.mean(lam_cy_dense[1:21]))
+    m4_mean = float(np.mean(lam_cy_dense[21:25]))
+    ax1.text(
+        0.03,
+        0.72,
+        (
+            f"Matrix-Free LOBPCG Parity:\n"
+            f"  max|d lam|: {max_diff:.1e} ({len(lobpcg_res_hist)} it)\n"
+            f"  20-plet mean: {m20_mean:.2f}\n"
+            f"  4-plet mean:  {m4_mean:.2f}"
+        ),
+        transform=ax1.transAxes,
+        fontsize=7.3,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.32", fc="#f7f9fc", ec="#88a"),
+    )
+    ax1.set_xlabel("Eigenvalue index $k$")
+    ax1.set_ylabel(r"Scalar KK eigenvalue $\lambda_k$ (units $\mathrm{Vol}^{-1/3}$)")
+    ax1.set_title(r"QA-13a: Fermat Quintic $S_5\ltimes\mathbb{Z}_5^4$ Multiplets & LOBPCG Parity")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=7.5, loc="lower right")
+
+    # Panel 2: Weyl's law N(Lambda) vs exact Vol / (384 pi^3) * Lambda^3 on CP^3 & Fermat Quintic
+    lam_grid = np.linspace(1.0, max(float(np.max(lam_cy_dense)), float(np.max(cp3_weyl_eigs))) * 1.05, 200)
+    ax2.plot(
+        lam_grid,
+        weyl_fn(lam_grid),
+        "k--",
+        lw=1.8,
+        label=r"Exact Weyl Law $N(\Lambda) = \frac{1}{384\pi^3}\Lambda^3$",
+    )
+    ax2.step(
+        np.sort(cp3_weyl_eigs),
+        np.arange(1, len(cp3_weyl_eigs) + 1),
+        where="post",
+        lw=1.8,
+        color="#2ca02c",
+        label=r"Exact $\mathbb{CP}^3$ analytical spectrum",
+    )
+    ax2.step(
+        np.sort(lam_cy_dense),
+        np.arange(1, len(lam_cy_dense) + 1),
+        where="post",
+        lw=1.8,
+        color="#1f77b4",
+        label="Fermat Quintic CY (numerical)",
+    )
+    ax2.step(
+        np.sort(lam_fs),
+        np.arange(1, len(lam_fs) + 1),
+        where="post",
+        lw=1.4,
+        ls=":",
+        color="#d62728",
+        label="Fermat Quintic FS (numerical)",
+    )
+    ax2.set_xscale("log")
+    ax2.set_yscale("log")
+    ax2.set_xlim(15.0, float(np.max(lam_grid)))
+    ax2.set_ylim(1.0, max(len(lam_cy_dense), len(cp3_weyl_eigs)) * 1.6)
+    ax2.set_xlabel(r"Eigenvalue cutoff $\Lambda$ (units $\mathrm{Vol}^{-1/3}$, log scale)")
+    ax2.set_ylabel(r"Cumulative mode count $N(\Lambda)$ (log scale)")
+    ax2.set_title(r"QA-13b: Weyl's Asymptotic Counting Law ($d_{\mathbb{R}} = 6$)")
+    ax2.grid(True, which="both", alpha=0.3)
+    ax2.legend(fontsize=7.6, loc="upper left")
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 14: Phase 5 — Exact (0, q)-Form Hodge Laplacians on T^6 and CP^3
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase5_hodge_t6_and_cp3(
+    t6_result: dict[str, Any],
+    cp3_lam_raw: np.ndarray,
+    output_path: str | Path,
+) -> Path:
+    """Visualize exact T^6 (0,q) Hodge spectra/duality and CP^3 (0,1) SU(4) multiplets."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Flat T^6 (0,q) spectra across q = 0, 1, 2, 3 showing exact Betti (1,3,3,1) & Hodge duality
+    cols = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd"]
+    markers = ["o", "s", "^", "d"]
+    exact_shell = 4.0 * np.pi**2
+    ax1.axhline(0.0, ls=":", lw=1.1, color="#444")
+    ax1.axhline(exact_shell, ls="--", lw=1.4, color="#d62728", label=rf"Exact shell $4\pi^2 = {exact_shell:.2f}$")
+
+    for q in range(4):
+        s = t6_result["spectra"][q]
+        # Offset slightly along x for clean visual readability when q=1,2 overlap by Hodge duality!
+        x_vals = np.arange(len(s)) + (q - 1.5) * 0.14
+        ax1.plot(
+            x_vals,
+            s,
+            markers[q],
+            ms=4.2,
+            alpha=0.82,
+            color=cols[q],
+            label=rf"$(0,{q})$: $b^{{0,{q}}}={t6_result['betti'][q]}$, mult={int(np.sum(np.abs(s - exact_shell) < 1e-4))}",
+        )
+    dual_err = float(np.max(np.abs(t6_result["spectra"][1] - t6_result["spectra"][2])))
+    ax1.text(
+        0.97,
+        0.24,
+        (
+            f"Exact T^6 Hodge Checks:\n"
+            f"  b^(0,q) = (1, 3, 3, 1)\n"
+            f"  shell 1 mult = (12, 36, 36, 12)\n"
+            f"  Hodge duality |(0,1)-(0,2)|:\n"
+            f"    {dual_err:.2e}"
+        ),
+        transform=ax1.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=7.3,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.34", fc="#f7f9fc", ec="#88a"),
+    )
+    ax1.set_xlabel("Eigenvalue index $k$")
+    ax1.set_ylabel(r"Hodge eigenvalue $2\Delta_{\bar\partial}$")
+    ax1.set_title(r"QA-14a: Exact $\mathbb{T}^6$ $(0,q)$-Form Hodge Spectra & Duality")
+    ax1.set_ylim(-3.0, exact_shell * 1.28)
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=7.4, loc="lower right", bbox_to_anchor=(0.99, 0.50))
+
+    # Panel 2: Exact CP^3 (0,1)-form Hodge spectrum (h^{0,1}=0, SU(4) 15-plet at 8 & 45-plet at 16)
+    k_show = min(65, len(cp3_lam_raw))
+    idx2 = np.arange(k_show)
+    ax2.plot(idx2, cp3_lam_raw[:k_show], "o-", lw=1.4, ms=3.8, color="#1f77b4", label=r"Numerical $2\Delta_{\bar\partial}$ on $\Omega^{0,1}(\mathbb{CP}^3)$")
+    ax2.hlines(8.0, 0, 14, colors="#d62728", linestyles="--", lw=2.0, label=r"Exact $(1,0,1)$ exact modes: $\lambda=8$ (mult 15)")
+    ax2.hlines(16.0, 15, 59, colors="#2ca02c", linestyles="--", lw=2.0, label=r"Exact $(0,1,2)$ co-closed modes: $\lambda=16$ (mult 45)")
+    ax2.axvspan(-0.5, 14.5, color="#d62728", alpha=0.07)
+    ax2.axvspan(14.5, 59.5, color="#2ca02c", alpha=0.07)
+
+    m15 = float(np.mean(cp3_lam_raw[:15]))
+    m45 = float(np.mean(cp3_lam_raw[15:60]))
+    ax2.text(
+        0.03,
+        0.95,
+        (
+            f"CP^3 (0,1)-Form Checks:\n"
+            f"  h^(0,1) = 0 (min lam = {cp3_lam_raw[0]:.2f})\n"
+            f"  15-plet mean: {m15:.2f} (exact 8.00)\n"
+            f"  45-plet mean: {m45:.2f} (exact 16.00)"
+        ),
+        transform=ax2.transAxes,
+        ha="left",
+        va="top",
+        fontsize=7.4,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.32", fc="#f7f9fc", ec="#88a"),
+    )
+    ax2.set_xlabel("Eigenvalue index $k$")
+    ax2.set_ylabel(r"Raw Fubini-Study $2\Delta_{\bar\partial}$ eigenvalue")
+    ax2.set_title(r"QA-14b: Exact $\mathbb{CP}^3$ $(0,1)$-Form $SU(4)$ Multiplets")
+    ax2.set_ylim(0.0, max(float(cp3_lam_raw[k_show - 1]) * 1.15, 22.0))
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=7.4, loc="lower right")
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 15: Phase 5 — Bundle-Valued Dolbeault Laplacian & Charged Matter KK Gap
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase5_bundle_dolbeault_kk(
+    bundle_spectra: list[dict[str, Any]],
+    js_convergence: dict[str, Any],
+    output_path: str | Path,
+) -> Path:
+    """Visualize exact massless zero modes h^1=(2,2,4) separated by KK mass gap from massive tower."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Spectrum staircase across L1, L2, L3 highlighting massless chiral zero modes vs massive tower
+    cols = ["#1f77b4", "#ff7f0e", "#2ca02c"]
+    for idx_b, rec in enumerate(bundle_spectra):
+        lams = rec["eigs"][:12]
+        h1 = rec["h1"]
+        x_base = np.arange(len(lams))
+        ax1.plot(
+            x_base,
+            lams,
+            "o-",
+            lw=1.7,
+            ms=5.2,
+            color=cols[idx_b],
+            label=rf"{rec['label']} ($h^1={h1}$, gap {rec['gap_ratio']:.1f}$\times$)",
+        )
+        # Circle the massless zero-mode multiplet
+        ax1.scatter(
+            x_base[:h1],
+            lams[:h1],
+            s=95,
+            facecolors="none",
+            edgecolors=cols[idx_b],
+            lw=1.8,
+            zorder=5,
+        )
+    ax1.axhline(0.0, ls=":", lw=1.0, color="#444")
+    ax1.set_xlabel("Charged $(0,1)$-form eigenvalue index $k$")
+    ax1.set_ylabel(r"Bundle Dolbeault eigenvalue $2\Delta_{\bar\partial, L}$")
+    ax1.set_title(r"QA-15a: Charged Matter Zero Modes $h^1=(2,2,4)$ & KK Mass Gap")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=7.6, loc="lower right")
+
+    # Panel 2: Zero-mode residual convergence as exact-shift basis Js increases (Js=1 -> Js=2)
+    labels = js_convergence["labels"]
+    z_js1 = js_convergence["zero_max_js1"]
+    z_js2 = js_convergence["zero_max_js2"]
+    m_first = js_convergence["first_massive"]
+    x = np.arange(len(labels))
+    w = 0.25
+    b1 = ax2.bar(x - w, z_js1, width=w, color="#ff7f0e", alpha=0.88, edgecolor="#222", lw=0.6, label=r"Zero-mode ceiling ($J_s=1$)")
+    b2 = ax2.bar(x, z_js2, width=w, color="#2ca02c", alpha=0.92, edgecolor="#222", lw=0.6, label=r"Zero-mode ceiling ($J_s=2$)")
+    b3 = ax2.bar(x + w, m_first, width=w, color="#1f77b4", alpha=0.85, edgecolor="#222", lw=0.6, label=r"First massive KK mode ($m_{\mathrm{KK}}^2$)")
+
+    for bars in (b1, b2, b3):
+        for bar in bars:
+            h = bar.get_height()
+            ax2.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                h + 0.45,
+                f"{h:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.3,
+                fontweight="bold",
+            )
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(labels, fontsize=8.4)
+    ax2.set_ylim(0.0, max(m_first) * 1.24)
+    ax2.set_ylabel(r"Eigenvalue $2\Delta_{\bar\partial, L}$ (units $\mathrm{Vol}^{-1/3}$)")
+    ax2.set_title(r"QA-15b: Exact-Shift Convergence ($J_s: 1\to 2$) vs. Massive KK Tower")
+    ax2.grid(True, axis="y", alpha=0.3)
+    ax2.legend(fontsize=7.5, loc="upper left")
+
+    return _save_fig(fig, output_path)

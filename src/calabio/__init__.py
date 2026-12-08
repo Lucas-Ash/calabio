@@ -82,23 +82,33 @@ from .metrics import (
     verify_metric,
 )
 from .operators import (
+    BundleForm01Basis,
     DonaldsonBalancedBundleMetric,
+    Form01Basis,
     Geometry,
     H0,
+    LocalAxisStencil,
+    MatrixFreeScalarLaplacian,
     NeuralScalarPotential,
     NonAbelianHYMDataset,
     NonAbelianHYMModel,
     eval_function,
     eval_nonabelian_curvature,
+    hodge01_laplacian_matrices,
+    hodge01_spectrum,
     hym_solve,
     hym_solve_hybrid,
     hym_solve_line_bundle_sum_hybrid,
     lambda_F0,
     lambda_F_from_stencil,
     laplacian_matrices,
+    lobpcg_generalized,
     spectrum,
+    torus6_hodge_spectrum,
     train_nonabelian_hym,
     verify_bundle_metric_covariance,
+    weyl_diagnostics,
+    weyl_law_count,
 )
 from .pipelines import (
     run_cicy_moduli_scan,
@@ -108,10 +118,11 @@ from .pipelines import (
 )
 from .plotting import generate_all_figures
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "Ansatz",
+    "BundleForm01Basis",
     "CICY",
     "CICY_CATALOG",
     "DeviceContext",
@@ -121,11 +132,14 @@ __all__ = [
     "EquivariantBasis",
     "ExtensionBundle",
     "FactorLevels",
+    "Form01Basis",
     "Geometry",
     "H0",
     "HybridMetric",
     "LineBundleSum",
+    "LocalAxisStencil",
     "MODEL",
+    "MatrixFreeScalarLaplacian",
     "MetricDataset",
     "MetricModel",
     "MonadBundle",
@@ -164,6 +178,8 @@ __all__ = [
     "generate_all_figures",
     "geodesic_distance3x3",
     "harmonic_projection",
+    "hodge01_laplacian_matrices",
+    "hodge01_spectrum",
     "holomorphic_yukawa",
     "hym_solve",
     "hym_solve_hybrid",
@@ -174,6 +190,7 @@ __all__ = [
     "laplacian_matrices",
     "load_metric_checkpoint",
     "load_point_cloud",
+    "lobpcg_generalized",
     "make_adaptive_toric_points",
     "make_points",
     "make_quotient_points",
@@ -202,9 +219,12 @@ __all__ = [
     "tempered_resample",
     "tetraquadric",
     "tian_yau",
+    "torus6_hodge_spectrum",
     "train_neural_metric",
     "train_nonabelian_hym",
     "verify_bundle_metric_covariance",
     "verify_metric",
+    "weyl_diagnostics",
+    "weyl_law_count",
     "yukawa_invariants",
 ]

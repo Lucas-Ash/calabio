@@ -13,7 +13,7 @@ calabio/
 │   ├── io/                         # Provenance-stamped HDF5 point clouds & SafeTensors checkpoints
 │   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric
 │   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
-│   ├── operators/                  # Background Geometry, Galerkin Laplacian, abelian/hybrid & non-abelian SU(r) HYM
+│   ├── operators/                  # Geometry, scalar/Hodge/bundle Dolbeault Laplacians, GPU LOBPCG, abelian & SU(r) HYM
 │   ├── bundles/                    # VectorBundle (LineBundleSum, TangentBundle, Monad, Extension), cohomology, Yukawas
 │   ├── pipelines/                  # End-to-end metric & physics workflow orchestration
 │   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
@@ -33,13 +33,13 @@ pip install -e ".[dev]"
 
 ## Running the QA Suite & Live Visual QA Graphs
 
-The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow) and generates **12 live compliance verification graphs** into `figures/qa/`:
+The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow, Phase 5 matrix-free GPU LOBPCG, Weyl's law, $(0,q)$-form Hodge Laplacians, and bundle-valued charged KK towers) and generates **15 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
-# Run the complete QA suite (83 tests, CPU + CUDA if available)
+# Run the complete QA suite (89 tests, CPU + CUDA if available)
 pytest
 
-# Regenerate only the 12 live visual QA graphs into figures/qa/
+# Regenerate only the 15 live visual QA graphs into figures/qa/
 python scripts/generate_qa_figures.py
 ```
 
@@ -56,6 +56,9 @@ Generated live visual QA graphs in `figures/qa/`:
 10. `qa_10_phase4_standard_embedding_hym.png` — Quintic standard embedding $V = TX$ ($SU(3)$) non-abelian HYM convergence ($31.43 \to 8.29$, beating $g_{\text{CY}}$ floor), geodesic recovery of $c \cdot g_{\text{CY}}$ ($0.339 \to 0.064$), $\det H = \det H_0$ ($1.8\times 10^{-15}$), and patch covariance ($1.5\times 10^{-10}$).
 11. `qa_11_phase4_hybrid_line_bundle_hym.png` — Tetraquadric hybrid Galerkin $J=3$ + neural strong-form line-bundle HYM across $L_1, L_2, L_3$ with exact $c_1(V) = 0$ gauge ($\max|\sum \psi_a| = 5.6\times 10^{-17}$).
 12. `qa_12_phase4_monad_su3_hym_and_donaldson.png` — Quintic $SU(3)$ monad $\mathcal{O}(1)^5 \to \mathcal{O}(2)\oplus\mathcal{O}(3)$: nullspace-quotiented Donaldson balanced $k$-ladder ($k = 2, 3, 4$) vs. neural $SU(3)$ HYM, with $1.8\times 10^{-15}$ determinant preservation and $9.9\times 10^{-16}$ simultaneous patch+pivot covariance.
+13. `qa_13_phase5_lobpcg_weyl_and_quintic_kk.png` — Fermat Quintic CY scalar KK spectrum ($S_5 \ltimes \mathbb{Z}_5^4$ 20-plet at $40.60$ & 4-plet at $73.10$), matrix-free GPU LOBPCG parity ($1.4\times 10^{-12}$), and 6D Weyl counting law $N(\Lambda) = \frac{1}{384\pi^3}\Lambda^3$.
+14. `qa_14_phase5_hodge_laplacian_t6_and_cp3.png` — Exact $\mathbb{T}^6$ $(0,q)$-form Hodge spectra ($b^{0,q} = (1,3,3,1)$, shell $4\pi^2$ multiplicities $(12,36,36,12)$, Hodge duality $1.42\times 10^{-14}$) and $\mathbb{CP}^3$ $(0,1)$-form $SU(4)$ multiplets ($h^{0,1}=0$, 15-plet $7.92\approx 8$ & 45-plet $15.88\approx 16$).
+15. `qa_15_phase5_bundle_dolbeault_kk_tower.png` — Tetraquadric HYM bundle-valued Dolbeault Laplacian $2\Delta_{\bar\partial, L}$ across $L_1, L_2, L_3$: exact massless chiral zero-mode counts $h^1 = (2,2,4)$ separated by $9\times$–$14\times$ physical KK mass gaps from massive charged KK towers.
 
 ## Exercises & CLI Workflows
 
