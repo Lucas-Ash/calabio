@@ -233,6 +233,42 @@ class CICY:
             poly = new
         return poly.get(tuple(self.ambient), 0)
 
+    def intersection_tensor(self) -> np.ndarray:
+        """Full symmetric triple intersection tensor ``d[f, g, h] = int_X J_f ^ J_g ^ J_h``."""
+        d = np.zeros((self.F, self.F, self.F), dtype=int)
+        for f in range(self.F):
+            for g in range(f, self.F):
+                for h in range(g, self.F):
+                    a = [0] * self.F
+                    a[f] += 1
+                    a[g] += 1
+                    a[h] += 1
+                    val = self.intersection(a)
+                    for perm in set(itertools.permutations((f, g, h))):
+                        d[perm] = val
+        return d
+
+    def c2(self) -> np.ndarray:
+        """Second Chern class integrated against ambient Kahler classes: ``c_2(TX) . J_f``."""
+        d = self.intersection_tensor().astype(float)
+        # c_2(TX) = 1/2 (sum_j (q_j . J)^2 - sum_g (n_g + 1) J_g^2)
+        q = self.degrees.astype(float)
+        q2 = np.einsum("jg,jh->gh", q, q)
+        diag_n = np.diag(np.array(self.ambient, dtype=float) + 1.0)
+        C2 = 0.5 * (q2 - diag_n)
+        return np.einsum("gh,fgh->f", C2, d)
+
+    def euler_characteristic(self) -> int:
+        """Topological Euler characteristic ``chi(X) = int_X c_3(TX)``."""
+        d = self.intersection_tensor().astype(float)
+        # c_3(TX) = 1/3 (sum_f (n_f + 1) J_f^3 - sum_j (q_j . J)^3)
+        amb_term = sum(
+            (self.ambient[f] + 1) * d[f, f, f] for f in range(self.F)
+        )
+        q = self.degrees.astype(float)
+        poly_term = float(np.einsum("jf,jg,jh,fgh->", q, q, q, d))
+        return int(round((amb_term - poly_term) / 3.0))
+
     def kappa(self, t: Sequence[float] | np.ndarray) -> float:
         """Evaluate cubic intersection form ``int_X (sum_f t_f J_f)^3``."""
         t_arr = np.asarray(t, float)
@@ -278,6 +314,42 @@ class ProjectiveSpace3:
     nh = 4
     blocks = [slice(0, 4)]
     block_of = np.zeros(4, dtype=int)
+
+    def intersection_tensor(self) -> np.ndarray:
+        """Full symmetric triple intersection tensor ``d[f, g, h] = int_X J_f ^ J_g ^ J_h``."""
+        d = np.zeros((self.F, self.F, self.F), dtype=int)
+        for f in range(self.F):
+            for g in range(f, self.F):
+                for h in range(g, self.F):
+                    a = [0] * self.F
+                    a[f] += 1
+                    a[g] += 1
+                    a[h] += 1
+                    val = self.intersection(a)
+                    for perm in set(itertools.permutations((f, g, h))):
+                        d[perm] = val
+        return d
+
+    def c2(self) -> np.ndarray:
+        """Second Chern class integrated against ambient Kahler classes: ``c_2(TX) . J_f``."""
+        d = self.intersection_tensor().astype(float)
+        # c_2(TX) = 1/2 (sum_j (q_j . J)^2 - sum_g (n_g + 1) J_g^2)
+        q = self.degrees.astype(float)
+        q2 = np.einsum("jg,jh->gh", q, q)
+        diag_n = np.diag(np.array(self.ambient, dtype=float) + 1.0)
+        C2 = 0.5 * (q2 - diag_n)
+        return np.einsum("gh,fgh->f", C2, d)
+
+    def euler_characteristic(self) -> int:
+        """Topological Euler characteristic ``chi(X) = int_X c_3(TX)``."""
+        d = self.intersection_tensor().astype(float)
+        # c_3(TX) = 1/3 (sum_f (n_f + 1) J_f^3 - sum_j (q_j . J)^3)
+        amb_term = sum(
+            (self.ambient[f] + 1) * d[f, f, f] for f in range(self.F)
+        )
+        q = self.degrees.astype(float)
+        poly_term = float(np.einsum("jf,jg,jh,fgh->", q, q, q, d))
+        return int(round((amb_term - poly_term) / 3.0))
 
     def kappa(self, t: Sequence[float] | np.ndarray) -> float:
         return float(t[0] ** 3)

@@ -1,4 +1,4 @@
-"""Diagnostic plotting utilities for Calabi-Yau metrics, spectra, HYM, and Yukawa results."""
+"""Diagnostic and live QA plotting utilities for Calabi-Yau metrics, geometry, spectra, HYM, and Yukawas."""
 from .figures import (
     generate_all_figures,
     plot_hym_convergence,
@@ -6,11 +6,27 @@ from .figures import (
     plot_metric_convergence,
     plot_yukawa_summary,
 )
+from .qa_figures import (
+    plot_qa_adaptive_importance,
+    plot_qa_cp3_laplacian,
+    plot_qa_general_cicy_landscape,
+    plot_qa_gpu_parity_and_speedup,
+    plot_qa_quotients_and_wilson_lines,
+    plot_qa_ricci_flat_and_hym_live,
+    plot_qa_toric_hypersurfaces,
+)
 
 __all__ = [
     "generate_all_figures",
     "plot_hym_convergence",
     "plot_kk_spectrum",
     "plot_metric_convergence",
+    "plot_qa_adaptive_importance",
+    "plot_qa_cp3_laplacian",
+    "plot_qa_general_cicy_landscape",
+    "plot_qa_gpu_parity_and_speedup",
+    "plot_qa_quotients_and_wilson_lines",
+    "plot_qa_ricci_flat_and_hym_live",
+    "plot_qa_toric_hypersurfaces",
     "plot_yukawa_summary",
 ]

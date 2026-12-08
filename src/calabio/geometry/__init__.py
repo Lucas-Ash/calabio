@@ -1,4 +1,18 @@
-"""CICY geometry, monomials, Poincare residue, and Monte Carlo point sampling."""
+"""Universal Calabi-Yau geometry: CICYs, free quotients, toric hypersurfaces, and samplers."""
+from .catalog import (
+    CICY_CATALOG,
+    bicubic,
+    cicy_five_p1,
+    cicy_p1_p1_p2,
+    cicy_p1_p3_24,
+    cicy_p2_p3_coupled,
+    cicy_p5_24,
+    cicy_p5_33,
+    cicy_p6_223,
+    cicy_p7_2222,
+    fermat_quintic,
+    quintic,
+)
 from .cicy import (
     CICY,
     ProjectiveSpace3,
@@ -8,7 +22,24 @@ from .cicy import (
     tetraquadric,
     tian_yau,
 )
+from .general_sampler import sample_general_cicy, valid_slice_patterns
+from .importance import (
+    ess_diagnostics,
+    make_adaptive_toric_points,
+    optimize_mixture_weights,
+    tempered_resample,
+)
 from .monomials import eval_monomials, factor_monomials, multidegree_monomials
+from .quotients import (
+    DiscreteSymmetry,
+    EquivariantBasis,
+    bicubic_z3,
+    check_omega_invariance,
+    equivariant_cicy,
+    make_quotient_points,
+    quintic_z5,
+    tetraquadric_z2xz2,
+)
 from .sampling import (
     SAMPLERS,
     make_points,
@@ -17,22 +48,68 @@ from .sampling import (
     sample_tetraquadric,
     sample_tian_yau,
 )
+from .toric import (
+    TORIC_CATALOG,
+    ToricCY,
+    make_toric_points,
+    toric_bicubic,
+    toric_p11222,
+    toric_p1xp1xdp2,
+    toric_p1xp1xp2,
+    toric_quintic,
+    toric_tetraquadric,
+)
 
 __all__ = [
     "CICY",
+    "CICY_CATALOG",
+    "DiscreteSymmetry",
+    "EquivariantBasis",
     "ProjectiveSpace3",
     "SAMPLERS",
+    "TORIC_CATALOG",
+    "ToricCY",
+    "bicubic",
+    "bicubic_z3",
+    "check_omega_invariance",
+    "cicy_five_p1",
+    "cicy_p1_p1_p2",
+    "cicy_p1_p3_24",
+    "cicy_p2_p3_coupled",
+    "cicy_p5_24",
+    "cicy_p5_33",
+    "cicy_p6_223",
+    "cicy_p7_2222",
+    "equivariant_cicy",
+    "ess_diagnostics",
     "eval_monomials",
     "factor_monomials",
+    "fermat_quintic",
+    "make_adaptive_toric_points",
     "make_points",
+    "make_quotient_points",
+    "make_toric_points",
     "mixed_discriminant",
     "multidegree_monomials",
+    "optimize_mixture_weights",
     "pullback",
+    "quintic",
+    "quintic_z5",
     "sample_cp3_points",
+    "sample_general_cicy",
     "sample_schoen",
     "sample_tetraquadric",
     "sample_tian_yau",
     "schoen",
+    "tempered_resample",
     "tetraquadric",
+    "tetraquadric_z2xz2",
     "tian_yau",
+    "toric_bicubic",
+    "toric_p11222",
+    "toric_p1xp1xdp2",
+    "toric_p1xp1xp2",
+    "toric_quintic",
+    "toric_tetraquadric",
+    "valid_slice_patterns",
 ]

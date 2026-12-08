@@ -6,6 +6,7 @@ from typing import Any, Callable
 import numpy as np
 
 from .cicy import CICY, ProjectiveSpace3, mixed_discriminant, pullback
+from .general_sampler import sample_general_cicy
 from .monomials import eval_monomials
 
 
@@ -129,27 +130,35 @@ SAMPLERS: dict[str, Callable[..., tuple[np.ndarray, Any]]] = {
     "schoen": sample_schoen,
     "tian_yau": sample_tian_yau,
     "tetraquadric": sample_tetraquadric,
+    "general": sample_general_cicy,
+    "auto": sample_general_cicy,
 }
 
 
 def make_points(
     cy: CICY,
-    kind: str,
-    n_samples: int,
-    rng: np.random.Generator,
+    kind: str = "auto",
+    n_samples: int = 1000,
+    rng: np.random.Generator | None = None,
     chunk: int = 4000,
     holomorphic: bool = False,
 ) -> dict[str, Any]:
     """Generate points on ``X`` with exact ``|Omega|^2``-measure Monte Carlo weights.
 
-    Returns a dictionary containing ``Z``, ``J``, ``dpb2``, ``Drho``, ``w``,
-    ``rho_degree``, ``resid``, ``ess``, and optionally ``omega123`` (if ``holomorphic=True``).
+    Pass ``kind="auto"`` (or ``"general"``) to use the universal CICY Crofton/homotopy
+    sampler on any configuration matrix, or one of ``"schoen"``, ``"tian_yau"``,
+    ``"tetraquadric"`` for the specialized fast samplers.
     """
+    if rng is None:
+        rng = np.random.default_rng(0)
+    sampler = SAMPLERS[kind]
+    # For general homotopy K>=2, keep chunk moderate so memory stays bounded
+    eff_chunk = min(chunk, 200) if (kind in ("auto", "general") and cy.K >= 2) else chunk
     keys = ("Z", "J", "dpb2", "Drho")
     out: dict[str, Any] = {k: [] for k in keys}
     resid = 0.0
-    for a in range(0, n_samples, chunk):
-        Z, expo = SAMPLERS[kind](cy, min(chunk, n_samples - a), rng)
+    for a in range(0, n_samples, eff_chunk):
+        Z, expo = sampler(cy, min(eff_chunk, n_samples - a), rng)
         Z = cy.polish(Z)
         resid = max(resid, float(np.abs(cy.eval(Z, deriv=False)).max()))
         Z, J, dpb2 = cy.residue_data(Z)

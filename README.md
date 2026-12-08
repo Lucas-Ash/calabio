@@ -29,13 +29,26 @@ calabio/
 pip install -e ".[dev]"
 ```
 
-## Running the QA Suite
+## Running the QA Suite & Live Visual QA Graphs
 
-The QA suite in `tests/` tests every exercise from the original development progression, verifies fundamental geometric and physical invariants (patch independence of $\Omega$, exact $\mathbb{CP}^3$ Laplacian spectrum, Monge-Ampère reduction below Fubini-Study, $\bar\partial$-primitive PDE exactness, $c_1(V)=0 \Rightarrow \sum \psi_a = 0$, cohomology invariance of holomorphic Yukawas, unitary invariance of Yukawa singular values), cross-checks against `data/reference_results/`, and validates generated PNG figures:
+The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling) and generates **7 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
+# Run the complete QA suite (70 tests, CPU + CUDA if available)
 pytest
+
+# Regenerate only the 7 live visual QA graphs into figures/qa/
+python scripts/generate_qa_figures.py
 ```
+
+Generated live visual QA graphs in `figures/qa/`:
+1. `qa_01_cp3_laplacian_validation.png` — Exact $\mathbb{CP}^3$ spectrum ($0, 8, 20$) & pointwise strong-form PDE $\Lambda\partial\bar\partial f = -(\lambda/2) f$.
+2. `qa_02_gpu_kernels_and_parity.png` — Closed-form $3\times 3$ Hermitian GPU kernels ($<10^{-13}$ error), CPU/CUDA trajectory parity & speedup.
+3. `qa_03_general_cicy_landscape.png` — Unbiased volumes, residuals, Poincaré residue patch invariance & ESS across 12 CICYs ($K=1\dots 4$, $h^{1,1}=1\dots 5$).
+4. `qa_04_free_quotients_and_wilson_lines.png` — Free quotients $X/\Gamma$ (volume, freeness, $\Omega$-phase) & exact $\mathbb{Z}_5$ Wilson-line KK block diagonalization.
+5. `qa_05_toric_hypersurfaces_validation.png` — 6 smooth toric CYs ($h^{1,1}=1\dots 5$) & resolved $\mathbb{P}_{11222}[8]$ GLSM volume law $\kappa(1, t_1) = 8 + 12 t_1$.
+6. `qa_06_adaptive_importance_sampling.png` — Tempered weight-tail suppression on $\mathbb{P}_{11222}[8]$ & Dwork quintic conifold approach ($\psi \to 1$).
+7. `qa_07_ricci_flat_and_hym_live_qa.png` — Live Ricci-flat concentration ($\eta/\langle\eta\rangle \to 1$) & HYM curvature collapse ($\Lambda F \to c$).
 
 ## Exercises & CLI Workflows
 

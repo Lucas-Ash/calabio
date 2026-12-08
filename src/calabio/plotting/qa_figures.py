@@ -1,0 +1,609 @@
+"""Live Quality-Assurance (QA) visual verification graphs for all calabio subsystems.
+
+Unlike static result plots, every generator in this module takes live computed diagnostics
+directly from calabio's geometry, GPU kernel, metric, operator, and bundle solvers and
+renders an insightful, pass/fail-annotated PNG figure confirming mathematical compliance:
+
+  1. ``qa_01_cp3_laplacian_validation.png``   — Exact CP^3 spectrum (0, 8, 20) & strong-form PDE
+  2. ``qa_02_gpu_kernels_and_parity.png``     — 3x3 Hermitian kernels, CUDA/CPU parity & speedup
+  3. ``qa_03_general_cicy_landscape.png``     — 12-CICY volume, residual, patch invariance & ESS
+  4. ``qa_04_free_quotients_and_wilson_lines.png`` — Quotients X/Gamma & Z_5 Wilson-line KK blocks
+  5. ``qa_05_toric_hypersurfaces_validation.png``  — 6 smooth toric CYs & P11222 Kahler-cone cubic law
+  6. ``qa_06_adaptive_importance_sampling.png``    — Weight tails, tempered ESS & conifold scan
+  7. ``qa_07_ricci_flat_and_physics_live_qa.png``  — Live eta/<eta> -> 1 & HYM Lambda F -> c collapse
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+def _save_fig(fig: plt.Figure, output_path: str | Path) -> Path:
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(out, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+# ----------------------------------------------------------------------------
+# QA 01: CP^3 Exact Laplacian Spectrum & Strong-Form Eigenfunction PDE
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_cp3_laplacian(
+    lam_prod: np.ndarray,
+    lam_tens: np.ndarray,
+    f_mode: np.ndarray,
+    lap_mode: np.ndarray,
+    lam_mode_scaled: float,
+    output_path: str | Path,
+) -> Path:
+    """Visual proof of exact CP^3 spectrum (0, 8, 20) and pointwise strong-form PDE."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.6), dpi=150)
+
+    idx = np.arange(len(lam_tens))
+    ax1.plot(idx, lam_prod, "o", ms=3.5, alpha=0.75, color="#1f77b4", label="ProductBasis (B=100)")
+    ax1.plot(idx, lam_tens, "x", ms=3.5, alpha=0.85, color="#d62728", label="TensorBasis (B=100)")
+
+    # Exact analytical bands: 0 (1), 8 (15), 20 (84)
+    for start, stop, exact, lbl in [(0, 1, 0.0, "k=0: 0 (x1)"), (1, 16, 8.0, "k=1: 8 (x15)"), (16, 100, 20.0, "k=2: 20 (x84)")]:
+        ax1.hlines(exact, start, stop - 1, colors="#2ca02c", lw=2.2, ls="--")
+        ax1.text(
+            0.5 * (start + stop - 1),
+            exact + (1.1 if exact < 15 else -2.3),
+            lbl,
+            ha="center",
+            fontsize=8,
+            color="#1b6b1b",
+            fontweight="bold",
+        )
+    max_diff = float(np.max(np.abs(lam_prod - lam_tens)))
+    ax1.text(
+        0.03,
+        0.72,
+        f"max |Product - Tensor| = {max_diff:.2e}",
+        transform=ax1.transAxes,
+        fontsize=8.5,
+        bbox=dict(boxstyle="round,pad=0.3", fc="#f5f7fa", ec="#aab"),
+    )
+    ax1.set_xlabel("Eigenmode index $n$")
+    ax1.set_ylabel(r"Unscaled eigenvalue $\lambda_n = 2k(k+3)$")
+    ax1.set_title(r"QA-01a: Exact $\mathbb{CP}^3$ Fubini-Study Spectrum")
+    ax1.set_ylim(-2.5, 24.5)
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=8.5, loc="upper left")
+
+    # Right panel: pointwise strong-form Lambda ddbar f vs f (slope = -lam/2)
+    step = max(1, len(f_mode) // 2500)
+    f_s = f_mode[::step]
+    l_s = lap_mode[::step]
+    ax2.scatter(f_s, l_s, s=5, alpha=0.25, color="#1f77b4", edgecolors="none", label="Sampled points")
+    x_line = np.linspace(float(np.percentile(f_s, 1)), float(np.percentile(f_s, 99)), 100)
+    exact_slope = -0.5 * lam_mode_scaled
+    emp_slope = float(np.sum(f_mode * lap_mode) / np.sum(f_mode**2))
+    ax2.plot(
+        x_line,
+        exact_slope * x_line,
+        "-",
+        lw=2.2,
+        color="#d62728",
+        label=rf"Exact $-\lambda/2 = {exact_slope:.3f}$",
+    )
+    ax2.plot(
+        x_line,
+        emp_slope * x_line,
+        "--",
+        lw=1.6,
+        color="#ff7f0e",
+        label=rf"Fitted slope $= {emp_slope:.3f}$",
+    )
+    ax2.set_xlabel(r"Eigenfunction $f_3(z)$")
+    ax2.set_ylabel(r"Pointwise $\Lambda \partial \bar{\partial} f_3(z)$")
+    ax2.set_title(r"QA-01b: Strong-Form PDE Check $\Lambda \partial\bar{\partial} f = -(\lambda/2) f$")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.5)
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 02: Phase 1 GPU Kernels, CPU/CUDA Parity & Optimization Speedup
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_gpu_parity_and_speedup(
+    kernel_errors: dict[str, float],
+    opt_histories: dict[str, list[dict[str, Any]]],
+    timings: dict[str, dict[str, float]],
+    device_label: str,
+    output_path: str | Path,
+) -> Path:
+    """Visual proof of machine-precision GPU kernel parity and CPU vs CUDA speedup."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6), dpi=150)
+
+    # Panel 1: Log10 max relative error across batched 3x3 kernels & GPU basis ops
+    names = list(kernel_errors.keys())
+    errs = [max(v, 1e-16) for v in kernel_errors.values()]
+    y = np.arange(len(names))
+    colors = ["#2ca02c" if e < 1e-10 else "#d62728" for e in errs]
+    ax1.barh(y, errs, color=colors, alpha=0.85, edgecolor="#222", lw=0.6)
+    ax1.axvline(1e-10, ls="--", lw=1.6, color="#d62728", label="QA Gate ($10^{-10}$)")
+    ax1.set_xscale("log")
+    ax1.set_xlim(1e-16, 1e-8)
+    ax1.set_yticks(y)
+    ax1.set_yticklabels(names, fontsize=8.5)
+    ax1.invert_yaxis()
+    for i, e in enumerate(errs):
+        ax1.text(e * 1.4, i, f"{e:.1e}", va="center", fontsize=7.5)
+    ax1.set_xlabel("Max relative error vs. exact LAPACK / NumPy reference")
+    ax1.set_title(f"QA-02a: Numerical Parity ({device_label})")
+    ax1.grid(True, which="both", axis="x", alpha=0.3)
+    ax1.legend(fontsize=8.5, loc="lower right")
+
+    # Panel 2: CPU vs CUDA Resident vs CUDA Streaming optimization trajectory + timing inset
+    styles = [
+        ("cpu", "o-", "#1f77b4", 2.4, 6),
+        ("cuda_resident", "s--", "#d62728", 1.8, 5),
+        ("cuda_streaming", "^:", "#2ca02c", 1.8, 5),
+    ]
+    for key, fmt, col, lw, ms in styles:
+        if key in opt_histories:
+            hist = opt_histories[key]
+            its = [h["it"] for h in hist]
+            sigs = [h["sigma_test"] for h in hist]
+            ax2.plot(its, sigs, fmt, color=col, lw=lw, ms=ms, label=key.replace("_", " "))
+
+    ax2.set_yscale("log")
+    ax2.set_xlabel("L-BFGS iteration")
+    ax2.set_ylabel(r"Held-out Monge-Ampere $\sigma_{\mathrm{test}}$")
+    ax2.set_title("QA-02b: CPU vs. CUDA Optimization Trajectory Parity")
+    ax2.grid(True, which="both", alpha=0.3)
+    ax2.legend(fontsize=8.5, loc="upper right")
+
+    # Annotate measured wall-clock speedup when both CPU and CUDA timings are available
+    if "cpu" in timings and "cuda" in timings:
+        sp_opt = timings["cpu"]["opt"] / max(timings["cuda"]["opt"], 1e-9)
+        sp_lap = timings["cpu"]["lap"] / max(timings["cuda"]["lap"], 1e-9)
+        txt = (
+            f"Wall-clock speedup ({device_label}):\n"
+            f"  Metric opt: {timings['cpu']['opt']:.2f}s -> {timings['cuda']['opt']:.2f}s ({sp_opt:.1f}x)\n"
+            f"  Laplacian:  {timings['cpu']['lap']:.2f}s -> {timings['cuda']['lap']:.2f}s ({sp_lap:.1f}x)"
+        )
+        ax2.text(
+            0.97,
+            0.52,
+            txt,
+            transform=ax2.transAxes,
+            ha="right",
+            va="center",
+            fontsize=7.6,
+            family="monospace",
+            bbox=dict(boxstyle="round,pad=0.35", fc="#f7f9fc", ec="#88a"),
+        )
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 03: General CICY Landscape (12 Manifolds, K=1..4, h^{1,1}=1..5)
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_general_cicy_landscape(
+    records: list[dict[str, Any]],
+    output_path: str | Path,
+) -> Path:
+    """Visual verification of volume accuracy, polynomial residual, patch invariance & ESS across CICYs."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.0), dpi=150)
+
+    names = [r["name"] for r in records]
+    Ks = [r["K"] for r in records]
+    vol_ratios = [r["vol_mc"] / r["vol_exact"] for r in records]
+    vol_errs = [r["vol_err"] / r["vol_exact"] for r in records]
+    k_colors = {1: "#1f77b4", 2: "#ff7f0e", 3: "#2ca02c", 4: "#d62728"}
+
+    x = np.arange(len(records))
+    ax1.axhspan(0.95, 1.05, color="#2ca02c", alpha=0.10, label=r"$\pm 5\%$ band")
+    ax1.axhline(1.0, ls="--", lw=1.4, color="#2ca02c", label="Exact topological $\\kappa(\\mathbf{1})$")
+
+    seen_k: set[int] = set()
+    for i, (vr, ve, k) in enumerate(zip(vol_ratios, vol_errs, Ks)):
+        lbl = f"Codim $K={k}$" if k not in seen_k else None
+        seen_k.add(k)
+        ax1.errorbar(
+            i, vr, yerr=ve, fmt="o", ms=6.5, capsize=3.5, lw=1.6, color=k_colors.get(k, "#9467bd"), label=lbl
+        )
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(names, rotation=38, ha="right", fontsize=8)
+    ax1.set_ylabel(r"MC volume ratio $V_{\mathrm{MC}} / \kappa(\mathbf{1})$")
+    ax1.set_ylim(0.88, 1.12)
+    ax1.set_title("QA-03a: Unbiased Volume Across 12 CICYs ($K=1..4$, $h^{1,1}=1..5$)")
+    ax1.grid(True, axis="y", alpha=0.3)
+    ax1.legend(fontsize=7.8, ncol=2, loc="upper right")
+
+    # Right panel: residual, patch invariance error, and ESS
+    resids = [max(r["resid"], 1e-16) for r in records]
+    patch_errs = [max(r["patch_err"], 1e-16) for r in records]
+    ess_vals = [r["ess"] for r in records]
+
+    w = 0.35
+    ax2.bar(x - w / 2, resids, width=w, color="#1f77b4", alpha=0.85, label=r"$\max|P(z)|$")
+    ax2.bar(x + w / 2, patch_errs, width=w, color="#ff7f0e", alpha=0.85, label=r"Residue patch err")
+    ax2.axhline(1e-9, ls="--", lw=1.3, color="#d62728", label="QA Gate ($10^{-9}$)")
+    ax2.set_yscale("log")
+    ax2.set_ylim(1e-17, 1e-6)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(names, rotation=38, ha="right", fontsize=8)
+    ax2.set_ylabel("Max numerical error (log scale)")
+    ax2.set_title("QA-03b: Polynomial Residual, Patch Invariance & ESS")
+    ax2.grid(True, which="both", axis="y", alpha=0.25)
+
+    ax2_r = ax2.twinx()
+    ax2_r.plot(x, ess_vals, "D-", ms=4.5, lw=1.5, color="#2ca02c", label="ESS (right axis)")
+    ax2_r.axhline(0.30, ls=":", lw=1.2, color="#2ca02c")
+    ax2_r.set_ylabel("Effective Sample Size (ESS)", color="#2ca02c")
+    ax2_r.set_ylim(0.0, 1.05)
+
+    h1, l1 = ax2.get_legend_handles_labels()
+    h2, l2 = ax2_r.get_legend_handles_labels()
+    ax2.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="upper right", ncol=2)
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 04: Free Discrete Quotients X/Gamma & Wilson-Line Spectral Decomposition
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_quotients_and_wilson_lines(
+    quotient_records: list[dict[str, Any]],
+    full_eigs: np.ndarray,
+    wilson_eigs: dict[int, np.ndarray],
+    output_path: str | Path,
+) -> Path:
+    """Verify quotient volume/Omega invariance and Z_5 Wilson-line KK block decomposition."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6), dpi=150)
+
+    # Panel 1: Quotient verification metrics (Volume ratio, min d_FS, Omega phase invariance)
+    labels = [f"{r['name']}\n(|G|={r['order']})" for r in quotient_records]
+    x = np.arange(len(quotient_records))
+    w = 0.25
+    vol_ratio = [r["vol_q"] / (r["vol_cover"] / r["order"]) for r in quotient_records]
+    min_d = [r["min_dFS"] for r in quotient_records]
+    om_log = [-np.log10(max(r["om_err"], 1e-16)) for r in quotient_records]
+
+    ax1.bar(x - w, vol_ratio, width=w, color="#1f77b4", label=r"$V_{X/\Gamma} / (\kappa / |\Gamma|)$")
+    ax1.bar(x, min_d, width=w, color="#2ca02c", label=r"$\min d_{\mathrm{FS}}(z, g\cdot z)$")
+    ax1.axhline(1.0, ls="--", lw=1.1, color="#1f77b4", alpha=0.6)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=8.5)
+    ax1.set_ylabel("Volume ratio / min $d_{\\mathrm{FS}}$")
+    ax1.set_ylim(0, max(max(min_d), 1.3) * 1.25)
+    ax1.set_title(r"QA-04a: Free Quotients $X/\Gamma$ (Volume, Freeness & $\Omega$-Phase)")
+    ax1.grid(True, axis="y", alpha=0.3)
+
+    ax1_r = ax1.twinx()
+    ax1_r.plot(x + w, om_log, "s-", ms=6, lw=1.6, color="#d62728", label=r"$-\log_{10}|g^*\Omega-\Omega|/|\Omega|$")
+    ax1_r.set_ylabel(r"Digits of $\Omega$-phase invariance", color="#d62728")
+    ax1_r.set_ylim(0, 17)
+    h1, l1 = ax1.get_legend_handles_labels()
+    h2, l2 = ax1_r.get_legend_handles_labels()
+    ax1.legend(h1 + h2, l1 + l2, fontsize=7.5, loc="upper left")
+
+    # Panel 2: Exact Z_5 Wilson-line decomposition of the Quintic J=1 Laplacian spectrum
+    all_union = np.sort(np.concatenate(list(wilson_eigs.values())))
+    n_show = min(len(full_eigs), len(all_union))
+    ax2.plot(
+        np.arange(n_show),
+        full_eigs[:n_show],
+        "k-",
+        lw=2.8,
+        alpha=0.35,
+        label="Full covering-space spectrum",
+    )
+    ax2.plot(
+        np.arange(n_show),
+        all_union[:n_show],
+        "k.",
+        ms=4,
+        label=r"Union of $\chi_0 \dots \chi_4$ blocks",
+    )
+
+    q_colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"]
+    # Greedily assign each sector eigenvalue to a unique slot in the sorted full spectrum
+    # so exact complex-conjugate degeneracies (q=1 <-> q=4, q=2 <-> q=3) remain distinct!
+    used = np.zeros(n_show, dtype=bool)
+    for q, eigs_q in sorted(wilson_eigs.items()):
+        positions = []
+        for ev in eigs_q:
+            diffs = np.abs(full_eigs[:n_show] - ev)
+            diffs[used] = np.inf
+            pos = int(np.argmin(diffs))
+            used[pos] = True
+            positions.append(pos)
+        ax2.scatter(
+            positions,
+            eigs_q,
+            s=46,
+            color=q_colors[q % len(q_colors)],
+            marker="o" if q == 0 else "^",
+            zorder=4,
+            label=rf"Wilson sector $q={q}$ (dim {len(eigs_q)})",
+        )
+    max_spec_err = float(np.max(np.abs(full_eigs[:n_show] - all_union[:n_show])))
+    ax2.text(
+        0.04,
+        0.82,
+        f"max |Full - Union| = {max_spec_err:.2e}",
+        transform=ax2.transAxes,
+        fontsize=8.2,
+        bbox=dict(boxstyle="round,pad=0.3", fc="#f5f7fa", ec="#aab"),
+    )
+    ax2.set_xlabel("Sorted KK mode index $n$")
+    ax2.set_ylabel(r"Eigenvalue $\lambda_n$ (units of $\mathrm{Vol}^{-1/3}$)")
+    ax2.set_title(r"QA-04b: $\mathbb{Z}_5$ Wilson-Line Block Diagonalization on Quintic")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=7.5, loc="lower right", ncol=2)
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 05: Toric Hypersurfaces (h^{1,1}=1..5) & P11222 Kahler-Cone Cubic Law
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_toric_hypersurfaces(
+    toric_records: list[dict[str, Any]],
+    p11222_scan: dict[str, np.ndarray],
+    output_path: str | Path,
+) -> Path:
+    """Verify all 6 smooth toric CYs and exact cubic Kahler-cone scaling on resolved P11222[8]."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    names = [
+        f"{r['name'].replace('Toric', '')}\n$h^{{1,1}}={r['h11']}$\n$\\chi={r['chi']}$"
+        for r in toric_records
+    ]
+    x = np.arange(len(toric_records))
+    ratios = [r["vol_mc"] / r["vol_exact"] for r in toric_records]
+    errs = [r["vol_err"] / r["vol_exact"] for r in toric_records]
+    non_prod = [r["name"] in ("ToricP11222[8]", "ToricP1xP1xdP2") for r in toric_records]
+
+    ax1.axhspan(0.95, 1.05, color="#2ca02c", alpha=0.10, label=r"$\pm 5\%$ band")
+    ax1.axhline(1.0, ls="--", lw=1.4, color="#2ca02c", label="Exact toric $\\kappa(t)$")
+    for i, (vr, ve, is_np) in enumerate(zip(ratios, errs, non_prod)):
+        col = "#d62728" if is_np else "#1f77b4"
+        lbl = None
+        if is_np and i == non_prod.index(True):
+            lbl = "Non-product toric ambient"
+        elif not is_np and i == non_prod.index(False):
+            lbl = "Product toric ambient"
+        ax1.errorbar(i, vr, yerr=ve, fmt="o", ms=7, capsize=4, lw=1.8, color=col, label=lbl)
+        ax1.text(
+            i,
+            vr + ve + 0.015,
+            f"p-err\n{r_str(toric_records[i]['patch_err'])}",
+            ha="center",
+            fontsize=6.8,
+            color="#444",
+        )
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(names, fontsize=7.6)
+    ax1.set_ylabel(r"GLSM MC volume ratio $V_{\mathrm{MC}} / \kappa(t)$")
+    ax1.set_ylim(0.88, 1.15)
+    ax1.set_title("QA-05a: Smooth Toric CYs ($h^{1,1}=1..5$) & Cone-Patch Invariance")
+    ax1.grid(True, axis="y", alpha=0.3)
+    ax1.legend(fontsize=7.8, loc="lower right")
+
+    # Panel 2: Exact cubic Kahler-cone volume scaling on resolved P11222[8]: kappa(1, t1) = 8 + 12 t1
+    t1_vals = p11222_scan["t1"]
+    vol_ex = p11222_scan["vol_exact"]
+    vol_mc = p11222_scan["vol_mc"]
+    vol_se = p11222_scan["vol_err"]
+
+    t1_dense = np.linspace(float(t1_vals.min()), float(t1_vals.max()), 100)
+    ax2.plot(
+        t1_dense,
+        8.0 + 12.0 * t1_dense,
+        "-",
+        lw=2.2,
+        color="#1f77b4",
+        label=r"Exact $\kappa(1, t_1) = 8 + 12 t_1$",
+    )
+    ax2.errorbar(
+        t1_vals,
+        vol_mc,
+        yerr=vol_se,
+        fmt="o",
+        ms=6.5,
+        capsize=4,
+        lw=1.6,
+        color="#d62728",
+        label=r"GLSM metric $\int_X \omega_{\mathrm{GLSM}}^3$ (MC)",
+    )
+    ax2.set_xlabel(r"Kahler modulus $t_1$ (at fixed $t_0 = 1$)")
+    ax2.set_ylabel(r"Normalized volume $\kappa(1, t_1)$")
+    ax2.set_title(r"QA-05b: Resolved $\mathbb{P}_{11222}[8]$ GLSM Metric Across Kahler Cone")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.5, loc="upper left")
+
+    return _save_fig(fig, output_path)
+
+
+def r_str(val: float) -> str:
+    return f"{max(val, 1e-16):.0e}"
+
+
+# ----------------------------------------------------------------------------
+# QA 06: Adaptive Importance Sampling, Weight Tails & Conifold Proximity
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_adaptive_importance(
+    weight_sets: dict[str, dict[str, Any]],
+    conifold_scan: dict[str, np.ndarray],
+    output_path: str | Path,
+) -> Path:
+    """Visualize weight-tail suppression via tempered resampling and conifold proximity diagnostics."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6), dpi=150)
+
+    # Panel 1: Log-weight histograms on resolved P11222[8]
+    bins = np.linspace(-2.5, 1.8, 45)
+    palette = ["#1f77b4", "#ff7f0e", "#2ca02c"]
+    for idx, (label, info) in enumerate(weight_sets.items()):
+        lw_arr = np.log10(np.maximum(info["w"], 1e-6))
+        ax1.hist(
+            lw_arr,
+            bins=bins,
+            density=True,
+            alpha=0.45,
+            color=palette[idx % len(palette)],
+            edgecolor=palette[idx % len(palette)],
+            lw=1.2,
+            label=f"{label}: ESS={info['ess']:.2f}, V/V_ex={info['vol_ratio']:.3f}",
+        )
+    ax1.axvline(0.0, ls="--", lw=1.2, color="black", alpha=0.6)
+    ax1.set_xlabel(r"$\log_{10}(w_i / \bar{w})$")
+    ax1.set_ylabel("Probability density")
+    ax1.set_title(r"QA-06a: Unbiased Tempered Resampling on $\mathbb{P}_{11222}[8]$")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=7.8, loc="upper left")
+
+    # Panel 2: Dwork quintic scan toward the conifold psi -> 1
+    psis = conifold_scan["psi"]
+    ess_raw = conifold_scan["ess_raw"]
+    ess_tmp = conifold_scan["ess_tempered"]
+    wmax_raw = conifold_scan["wmax_raw"]
+    wmax_tmp = conifold_scan["wmax_tempered"]
+    vol_r = conifold_scan["vol_ratio"]
+
+    ax2.plot(psis, ess_raw, "o-", lw=1.8, color="#1f77b4", label="Raw Crofton ESS")
+    ax2.plot(psis, ess_tmp, "s-", lw=1.8, color="#2ca02c", label=r"Tempered ESS ($\beta=0.6$)")
+    ax2.plot(psis, vol_r, "^--", lw=1.5, color="#555555", label=r"Tempered $V_{\mathrm{MC}} / 5$")
+    ax2.set_xlabel(r"Dwork complex-structure modulus $\psi$ (conifold at $\psi = 1$)")
+    ax2.set_ylabel("ESS / Unbiased volume ratio")
+    ax2.set_ylim(0.0, 1.18)
+    ax2.set_title(r"QA-06b: Conifold Approach ($\psi \to 1$): ESS & Tail Control")
+    ax2.grid(True, alpha=0.3)
+
+    ax2_r = ax2.twinx()
+    ax2_r.plot(psis, wmax_raw, "d:", lw=1.8, color="#d62728", label=r"Raw $w_{\max}/\bar{w}$ (right)")
+    ax2_r.plot(psis, wmax_tmp, "v:", lw=1.8, color="#ff7f0e", label=r"Tempered $w_{\max}/\bar{w}$ (right)")
+    ax2_r.set_ylabel(r"Max weight ratio $w_{\max}/\bar{w}$", color="#d62728")
+    ax2_r.set_ylim(0.0, max(float(np.max(wmax_raw)) * 1.25, 8.0))
+
+    h1, l1 = ax2.get_legend_handles_labels()
+    h2, l2 = ax2_r.get_legend_handles_labels()
+    ax2.legend(h1 + h2, l1 + l2, fontsize=7.3, loc="lower left", ncol=2)
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 07: Live Ricci-Flatness (eta/<eta> -> 1) & HYM Curvature Collapse
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_ricci_flat_and_hym_live(
+    eta_fs: np.ndarray,
+    eta_cy: np.ndarray,
+    w: np.ndarray,
+    lf_before: np.ndarray,
+    lf_after: np.ndarray,
+    v_weights: np.ndarray,
+    sigma_fs: float,
+    sigma_cy: float,
+    psi_sum_max: float,
+    output_path: str | Path,
+) -> Path:
+    """Direct visual confirmation that MA optimization concentrates eta/<eta> at 1 and HYM narrows Lambda F -> c."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6), dpi=150)
+
+    # Panel 1: Weighted density of eta / <eta> before (FS) vs after (CY)
+    w_n = w / w.sum()
+    r_fs = eta_fs / float(np.sum(w_n * eta_fs))
+    r_cy = eta_cy / float(np.sum(w_n * eta_cy))
+    bins = np.linspace(0.0, 2.4, 55)
+    ax1.hist(
+        r_fs,
+        bins=bins,
+        weights=w_n,
+        density=True,
+        alpha=0.45,
+        color="#d62728",
+        edgecolor="#d62728",
+        lw=1.1,
+        label=rf"Fubini-Study ($\sigma_{{\mathrm{{FS}}}} = {sigma_fs:.3f}$)",
+    )
+    ax1.hist(
+        r_cy,
+        bins=bins,
+        weights=w_n,
+        density=True,
+        alpha=0.55,
+        color="#1f77b4",
+        edgecolor="#1f77b4",
+        lw=1.1,
+        label=rf"Ricci-Flat CY ($\sigma_{{\mathrm{{CY}}}} = {sigma_cy:.3f}$)",
+    )
+    ax1.axvline(1.0, ls="--", lw=1.6, color="black", label=r"Exact Ricci-flat ($\eta/\langle\eta\rangle = 1$)")
+    ax1.set_xlabel(r"Normalized Monge-Ampere ratio $\eta / \langle \eta \rangle_\Omega$")
+    ax1.set_ylabel("Weighted density")
+    ax1.set_title(r"QA-07a: Ricci-Flat Concentration ($\det g / |\Omega|^2 \to \mathrm{const}$)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(fontsize=8.2, loc="upper right")
+
+    # Panel 2: Weighted distribution of HYM curvature residual (Lambda F - c) before vs after
+    vn = v_weights / v_weights.sum()
+    lim = float(np.percentile(np.abs(lf_before), 99))
+    bins_h = np.linspace(-lim, lim, 55)
+    l1_b = float(np.sum(vn * np.abs(lf_before)))
+    l1_a = float(np.sum(vn * np.abs(lf_after)))
+    ax2.hist(
+        lf_before,
+        bins=bins_h,
+        weights=vn,
+        density=True,
+        alpha=0.45,
+        color="#ff7f0e",
+        edgecolor="#ff7f0e",
+        lw=1.1,
+        label=rf"Reference $H_0$: $\langle|\Lambda F_0 - c|\rangle = {l1_b:.2f}$",
+    )
+    ax2.hist(
+        lf_after,
+        bins=bins_h,
+        weights=vn,
+        density=True,
+        alpha=0.55,
+        color="#2ca02c",
+        edgecolor="#2ca02c",
+        lw=1.1,
+        label=rf"HYM $H_0 e^{{-\psi}}$: $\langle|\Lambda F - c|\rangle = {l1_a:.2f}$",
+    )
+    ax2.axvline(0.0, ls="--", lw=1.5, color="black", label="Exact HYM ($\\Lambda F = c$)")
+    ax2.text(
+        0.03,
+        0.74,
+        f"$c_1(V)=0$ check:\n$\\max|\\sum_a \\psi_a| = {psi_sum_max:.1e}$",
+        transform=ax2.transAxes,
+        fontsize=8.2,
+        bbox=dict(boxstyle="round,pad=0.3", fc="#f5f7fa", ec="#aab"),
+    )
+    ax2.set_xlabel(r"Curvature deviation $\Lambda F - c$")
+    ax2.set_ylabel("Volume-weighted density")
+    ax2.set_title(r"QA-07b: Live HYM Curvature Collapse on $L_3 = \mathcal{O}(-1,2,2,-1)$")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.0, loc="upper right")
+
+    return _save_fig(fig, output_path)
