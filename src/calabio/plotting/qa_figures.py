@@ -607,3 +607,213 @@ def plot_qa_ricci_flat_and_hym_live(
     ax2.legend(fontsize=8.0, loc="upper right")
 
     return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 08: Phase 3 — Fermat Quintic PhiNetworkMetric & Direct Ricci Verification
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase3_quintic_phi_network(
+    history: list[dict[str, Any]],
+    verify_fs: dict[str, Any],
+    verify_cy: dict[str, Any],
+    output_path: str | Path,
+) -> Path:
+    """Visual proof of two-stage AdamW -> fp64 L-BFGS convergence and direct Ricci collapse on Quintic."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6), dpi=150)
+
+    # Panel 1: Two-stage convergence trajectory vs cumulative training wall-time
+    times = [h["time"] for h in history]
+    sigs = [h["sigma_test"] for h in history]
+    stages = [h["stage"] for h in history]
+
+    ax1.axhline(
+        verify_fs["sigma"],
+        ls="--",
+        lw=1.3,
+        color="#d62728",
+        alpha=0.75,
+        label=rf"Fubini-Study ($\sigma_{{\mathrm{{FS}}}} = {verify_fs['sigma']:.3f}$)",
+    )
+    ax1.axhline(1e-2, ls=":", lw=1.2, color="#2ca02c", alpha=0.8, label=r"$\sigma = 10^{-2}$ milestone")
+
+    # Separate Adam and L-BFGS segments cleanly
+    adam_idx = [i for i, s in enumerate(stages) if s in ("init", "adam")]
+    lbfgs_idx = [i for i, s in enumerate(stages) if s == "lbfgs"]
+    if adam_idx:
+        ax1.plot(
+            [times[i] for i in adam_idx],
+            [sigs[i] for i in adam_idx],
+            "o-",
+            lw=2.0,
+            ms=5,
+            color="#ff7f0e",
+            label="Stage 1: AdamW (fp32)",
+        )
+    if lbfgs_idx:
+        start_i = adam_idx[-1] if adam_idx else lbfgs_idx[0]
+        seg = [start_i] + lbfgs_idx if start_i != lbfgs_idx[0] else lbfgs_idx
+        ax1.plot(
+            [times[i] for i in seg],
+            [sigs[i] for i in seg],
+            "s-",
+            lw=2.2,
+            ms=5,
+            color="#1f77b4",
+            label="Stage 2: L-BFGS (fp64)",
+        )
+        if adam_idx:
+            ax1.axvline(times[start_i], ls="-.", lw=1.1, color="#555", alpha=0.6)
+
+    ax1.set_yscale("log")
+    ax1.set_xlabel("Training wall-clock time (s)")
+    ax1.set_ylabel(r"Held-out Monge-Ampere $\sigma_{\mathrm{test}}$")
+    ax1.set_title(r"QA-08a: Fermat Quintic $\Phi$-Network (AdamW $\to$ fp64 L-BFGS)")
+    ax1.grid(True, which="both", alpha=0.3)
+    ax1.legend(fontsize=8.0, loc="upper right")
+
+    # Panel 2: Direct Ricci scalar |R(z)| distribution collapse + Gauss-Bonnet & Kahler box
+    r_fs = verify_fs["ricci_scalar_samples"]
+    r_cy = verify_cy["ricci_scalar_samples"]
+    v_fs = verify_fs["v_weights"]
+    v_cy = verify_cy["v_weights"]
+    lim = float(np.percentile(np.abs(r_fs), 97))
+    bins = np.linspace(-lim, lim, 55)
+
+    ax2.hist(
+        r_fs,
+        bins=bins,
+        weights=v_fs,
+        density=True,
+        alpha=0.42,
+        color="#d62728",
+        edgecolor="#d62728",
+        lw=1.0,
+        label=rf"FS ($\mathcal{{R}} = {verify_fs['ricci_scalar_measure']:.2f}$)",
+    )
+    ax2.hist(
+        r_cy,
+        bins=bins,
+        weights=v_cy,
+        density=True,
+        alpha=0.58,
+        color="#1f77b4",
+        edgecolor="#1f77b4",
+        lw=1.0,
+        label=rf"$\Phi$-Net CY ($\mathcal{{R}} = {verify_cy['ricci_scalar_measure']:.2f}$)",
+    )
+    ax2.axvline(0.0, ls="--", lw=1.5, color="black", label="Exact Ricci-flat ($R = 0$)")
+    info = (
+        f"Independent Geometry Checks:\n"
+        f"  sigma:   {verify_cy['sigma']:.3e}\n"
+        f"  ||dw||:  {verify_cy['kahler_error']:.1e} (exact Kahler)\n"
+        f"  patch:   {verify_cy['patch_error']:.1e}\n"
+        f"  chi_GB:  {verify_cy['chi_gb']:.1f} +- {verify_cy['chi_gb_err']:.1f} (exact {verify_cy['chi_exact']})"
+    )
+    ax2.text(
+        0.02,
+        0.69,
+        info,
+        transform=ax2.transAxes,
+        fontsize=7.0,
+        family="monospace",
+        bbox=dict(boxstyle="round,pad=0.3", fc="#f7f9fc", ec="#88a"),
+    )
+    ax2.set_xlabel(r"Pointwise Ricci scalar $R = -g^{a\bar{b}} \partial_a \partial_{\bar{b}} \log\det g$")
+    ax2.set_ylabel("Volume-weighted density")
+    ax2.set_title("QA-08b: Direct Ricci Curvature Collapse & Chern-Gauss-Bonnet")
+    ax2.grid(True, alpha=0.3)
+    ax2.legend(fontsize=8.0, loc="upper right")
+
+    return _save_fig(fig, output_path)
+
+
+# ----------------------------------------------------------------------------
+# QA 09: Phase 3 — Multi-Manifold Metric Zoo (CICY + Toric) & Kahler Closure
+# ----------------------------------------------------------------------------
+
+
+def plot_qa_phase3_metric_zoo_and_kahler(
+    manifold_comparisons: list[dict[str, Any]],
+    kahler_comparison: list[dict[str, Any]],
+    output_path: str | Path,
+) -> Path:
+    """Compare FS/GLSM, Algebraic+Donaldson, PhiNet, Hybrid, and Direct metrics across CICY & Toric CYs."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7), dpi=150)
+
+    # Panel 1: Held-out sigma across architectures & manifolds
+    labels = [r["label"] for r in manifold_comparisons]
+    sigs = [r["sigma"] for r in manifold_comparisons]
+    cols = [r.get("color", "#1f77b4") for r in manifold_comparisons]
+    x = np.arange(len(labels))
+    bars = ax1.bar(x, sigs, color=cols, alpha=0.88, edgecolor="#222", lw=0.7)
+    ax1.set_yscale("log")
+    ax1.set_ylim(min(sigs) * 0.4, max(sigs) * 2.2)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, rotation=28, ha="right", fontsize=7.8)
+    ax1.set_ylabel(r"Held-out Monge-Ampere $\sigma$ (log scale)")
+    ax1.set_title("QA-09a: Ricci-Flat Accuracy Across CICY & Toric Architectures")
+    ax1.grid(True, which="both", axis="y", alpha=0.3)
+    for bar, s in zip(bars, sigs):
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2,
+            s * 1.15,
+            f"{s:.3f}" if s >= 0.01 else f"{s:.1e}",
+            ha="center",
+            va="bottom",
+            fontsize=7.4,
+            fontweight="bold",
+        )
+
+    # Panel 2: Sigma vs Kahler Closure ||d omega|| scatter comparing exact-Kahler vs DirectMetric
+    k_labels = [r["label"] for r in kahler_comparison]
+    k_sig = [r["sigma"] for r in kahler_comparison]
+    k_dw = [max(r["kahler_error"], 1e-10) for r in kahler_comparison]
+    k_cols = [r.get("color", "#1f77b4") for r in kahler_comparison]
+
+    for lbl, s, dw, col in zip(k_labels, k_sig, k_dw, k_cols):
+        ax2.scatter(s, dw, s=115, color=col, edgecolor="black", lw=0.85, zorder=4, label=lbl)
+
+    # Place non-overlapping callout annotations with leader lines for clustered exact-Kahler points
+    exact_idx = sorted([i for i, dw in enumerate(k_dw) if dw < 1e-4], key=lambda i: k_sig[i])
+    non_exact_idx = [i for i, dw in enumerate(k_dw) if dw >= 1e-4]
+    exact_offsets = [(-18, 28), (6, -32), (16, 28), (18, -32)]
+    for rank, idx in enumerate(exact_idx):
+        dx, dy = exact_offsets[rank % len(exact_offsets)]
+        ha = "right" if dx < 0 else "left"
+        ax2.annotate(
+            k_labels[idx].replace(" (exact Kahler)", ""),
+            (k_sig[idx], k_dw[idx]),
+            textcoords="offset points",
+            xytext=(dx, dy),
+            ha=ha,
+            va="center",
+            fontsize=8.0,
+            fontweight="bold",
+            arrowprops=dict(arrowstyle="-", color="#555", lw=0.8, shrinkA=2, shrinkB=5),
+        )
+    for idx in non_exact_idx:
+        ax2.annotate(
+            k_labels[idx],
+            (k_sig[idx], k_dw[idx]),
+            textcoords="offset points",
+            xytext=(10, -4),
+            ha="left",
+            va="center",
+            fontsize=8.2,
+            fontweight="bold",
+        )
+
+    ax2.axhline(1e-4, ls="--", lw=1.3, color="#2ca02c", label=r"Exact Kahler floor ($\|d\omega\| < 10^{-4}$)")
+    ax2.set_xscale("log")
+    ax2.set_yscale("log")
+    ax2.set_xlim(min(k_sig) * 0.45, max(k_sig) * 2.8)
+    ax2.set_ylim(1e-8, 3.0)
+    ax2.set_xlabel(r"Held-out Monge-Ampere $\sigma$ (lower = more Ricci-flat)")
+    ax2.set_ylabel(r"Kahler closure error $\|d\omega\|_g / \|\partial g\|_g$ (lower = more Kahler)")
+    ax2.set_title(r"QA-09b: Exact Kahlerity ($\Phi$-Net/Hybrid) vs. Direct Metric Drift")
+    ax2.grid(True, which="both", alpha=0.3)
+    ax2.legend(fontsize=7.6, loc="center left")
+
+    return _save_fig(fig, output_path)

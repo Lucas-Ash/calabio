@@ -5,7 +5,15 @@ import pytest
 
 
 def main() -> None:
-    sys.exit(pytest.main(["-v", "tests/test_qa_visual_diagnostics.py"]))
+    sys.exit(
+        pytest.main(
+            [
+                "-v",
+                "tests/test_qa_visual_diagnostics.py",
+                "tests/test_qa_phase3_neural_metrics.py",
+            ]
+        )
+    )
 
 
 if __name__ == "__main__":

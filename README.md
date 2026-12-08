@@ -8,13 +8,15 @@ Numerical Calabi-Yau metrics, differential operators, Hermitian-Yang-Mills (HYM)
 calabio/
 ├── pyproject.toml                  # Package metadata, dependencies, CLI entrypoints, pytest config
 ├── src/calabio/                    # Core installable Python library
-│   ├── geometry/                   # CICYs, monomials, Poincare residue (with phase), Crofton samplers
-│   ├── metrics/                    # Algebraic Kahler ansatz, Monge-Ampere L-BFGS optimizer, moduli paths
-│   ├── bases/                      # ProductBasis & non-redundant orthonormalized TensorBasis
+│   ├── core/                       # GPU DeviceContext, closed-form 3x3 Hermitian kernels, torch monomials
+│   ├── geometry/                   # General CICYs, free quotients, native smooth ToricCYs, adaptive sampling
+│   ├── io/                         # Provenance-stamped HDF5 point clouds & SafeTensors checkpoints
+│   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric
+│   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
 │   ├── operators/                  # Background Geometry, Galerkin scalar Laplacian, HYM Poisson solver
 │   ├── bundles/                    # Cohomology, Koszul model search, zero modes, Yukawa couplings
 │   ├── pipelines/                  # End-to-end metric & physics workflow orchestration
-│   └── plotting/                   # Diagnostic PNG figure generators
+│   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
 ├── scripts/                        # Thin CLI wrappers matching the original exercise workflows
 ├── data/
 │   └── reference_results/          # Original reference JSON outputs (QA regression baselines)
@@ -31,13 +33,13 @@ pip install -e ".[dev]"
 
 ## Running the QA Suite & Live Visual QA Graphs
 
-The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling) and generates **7 live compliance verification graphs** into `figures/qa/`:
+The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification) and generates **9 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
-# Run the complete QA suite (70 tests, CPU + CUDA if available)
+# Run the complete QA suite (76 tests, CPU + CUDA if available)
 pytest
 
-# Regenerate only the 7 live visual QA graphs into figures/qa/
+# Regenerate only the 9 live visual QA graphs into figures/qa/
 python scripts/generate_qa_figures.py
 ```
 
@@ -49,6 +51,8 @@ Generated live visual QA graphs in `figures/qa/`:
 5. `qa_05_toric_hypersurfaces_validation.png` — 6 smooth toric CYs ($h^{1,1}=1\dots 5$) & resolved $\mathbb{P}_{11222}[8]$ GLSM volume law $\kappa(1, t_1) = 8 + 12 t_1$.
 6. `qa_06_adaptive_importance_sampling.png` — Tempered weight-tail suppression on $\mathbb{P}_{11222}[8]$ & Dwork quintic conifold approach ($\psi \to 1$).
 7. `qa_07_ricci_flat_and_hym_live_qa.png` — Live Ricci-flat concentration ($\eta/\langle\eta\rangle \to 1$) & HYM curvature collapse ($\Lambda F \to c$).
+8. `qa_08_phase3_quintic_phi_network.png` — Two-stage `AdamW (fp32) -> L-BFGS (fp64)` Fermat Quintic $\Phi$-network convergence, direct Ricci curvature collapse ($\mathcal{R}: 44.5 \to 4.6$), exact Kählerity ($\|d\omega\| \sim 10^{-7}$), and Chern–Gauss–Bonnet ($\chi_{\text{GB}} = -207 \pm 14$ vs exact $-200$).
+9. `qa_09_phase3_metrics_and_verify.png` — Multi-architecture comparison (`FS/GLSM`, `Algebraic+Donaldson`, `PhiNet`, `Hybrid`, `Direct`) across Tetraquadric & toric $\mathbb{P}_{11222}[8]$, plus exact Kählerity vs non-Kähler `DirectMetric` drift.
 
 ## Exercises & CLI Workflows
 

@@ -53,12 +53,24 @@ from .io import (
 )
 from .metrics import (
     Ansatz,
+    DirectMetric,
+    HybridMetric,
     MetricDataset,
     MetricModel,
+    NeuralMetricDataset,
+    PhiNetworkMetric,
+    SpectralFeatureMap,
     diagnostics,
+    donaldson_init_model,
+    donaldson_t_operator,
     export_metric,
+    export_neural_metric,
+    neural_diagnostics,
     optimize,
+    patch_consistency_error,
     slope_zero_t,
+    train_neural_metric,
+    verify_metric,
 )
 from .operators import (
     Geometry,
@@ -77,23 +89,28 @@ from .pipelines import (
 )
 from .plotting import generate_all_figures
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "Ansatz",
     "CICY",
     "CICY_CATALOG",
     "DeviceContext",
+    "DirectMetric",
     "DiscreteSymmetry",
     "EquivariantBasis",
     "FactorLevels",
     "Geometry",
     "H0",
+    "HybridMetric",
     "MODEL",
     "MetricDataset",
     "MetricModel",
+    "NeuralMetricDataset",
+    "PhiNetworkMetric",
     "ProductBasis",
     "ProjectiveSpace3",
+    "SpectralFeatureMap",
     "TORIC_CATALOG",
     "TensorBasis",
     "ToricCY",
@@ -104,11 +121,14 @@ __all__ = [
     "det3x3",
     "det3x3_hermitian",
     "diagnostics",
+    "donaldson_init_model",
+    "donaldson_t_operator",
     "eigvalsh3x3",
     "ess_diagnostics",
     "eval_function",
     "eval_monomials_torch",
     "export_metric",
+    "export_neural_metric",
     "fermat_quintic",
     "field_metric",
     "generate_all_figures",
@@ -126,7 +146,9 @@ __all__ = [
     "make_quotient_points",
     "make_toric_points",
     "manifold_signature",
+    "neural_diagnostics",
     "optimize",
+    "patch_consistency_error",
     "physical_yukawa",
     "pullback",
     "quintic",
@@ -144,5 +166,7 @@ __all__ = [
     "tempered_resample",
     "tetraquadric",
     "tian_yau",
+    "train_neural_metric",
+    "verify_metric",
     "yukawa_invariants",
 ]
