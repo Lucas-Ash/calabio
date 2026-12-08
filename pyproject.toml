@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calabio"
+version = "0.1.0"
+description = "Numerical Calabi-Yau metrics, differential operators, HYM bundles, and physical Yukawa couplings on CICYs."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "torch>=2.0",
+    "matplotlib>=3.7",
+    "h5py>=3.10",
+    "safetensors>=0.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+]
+
+[project.scripts]
+calabio-model-search = "calabio.bundles.cohomology:main"
+calabio-fit-cicy = "calabio.pipelines.metric_pipeline:main_cicy"
+calabio-fit-tq = "calabio.pipelines.metric_pipeline:main_tetraquadric"
+calabio-run-physics = "calabio.pipelines.physics_pipeline:main_physics"
+calabio-hym-conv = "calabio.pipelines.physics_pipeline:main_hym_conv"
+calabio-plot = "calabio.plotting.figures:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+markers = [
+    "slow: marks tests that take longer (e.g. large point-set runs or full optimizations)",
+    "gpu: marks tests requiring a CUDA-capable GPU",
+]

@@ -1,0 +1,392 @@
+# `calabio` Roadmap: Toward a Research-Grade, GPU-Accelerated Geometry-to-Physics Calabi-Yau Toolkit
+
+> **Vision**: Build an open-source, GPU-accelerated Python library that takes **any** Calabi-Yau threefold specification (CICY, free quotient, or Kreuzer-Skarke toric hypersurface) together with a **holomorphic vector bundle** (line-bundle sums, monads, extensions, or spectral covers), learns the **Ricci-flat metric** and **Hermitian-Yang-Mills (HYM) connection** across Kähler and complex-structure moduli space, and outputs **verified Kaluza-Klein spectra** and **canonically normalized physical Yukawa couplings** with rigorous numerical error bars.
+
+---
+
+## Executive Architecture & Phase Overview
+
+```mermaid
+flowchart LR
+    A["Phase 0 (Done): Modular Library & QA"] --> B["Phase 1: GPU Core & Precision"]
+    B --> C["Phase 2: General CICYs, Quotients & Toric CYs"]
+    B --> D["Phase 3: Neural & Hybrid Ricci-Flat Metrics"]
+    C --> D
+    D --> E["Phase 4: Non-Abelian Bundles & General HYM"]
+    D --> F["Phase 5: Full KK Spectra & Matrix-Free"]
+    E --> G["Phase 6: Cohomology, Harmonic Modes & Yukawas"]
+    F --> G
+    G --> H["Phase 7: Amortized Moduli & Phenomenology"]
+    H --> I["Phase 8: Open-Source Benchmarks & v1.0"]
+```
+
+| Phase | Milestone Name | Primary Capability Unlocked | Key Quantitative Exit Gate |
+| :--- | :--- | :--- | :--- |
+| **0** | **Foundation & QA (Done `v0.1`)** | Modular `calabio` package, 3 CICYs, CPU algebraic MA metrics, scalar Laplacian, line-bundle HYM, tetraquadric Yukawas, 26-test QA suite | 26/26 QA tests pass; exact $\mathbb{CP}^3$ spectrum; FS regression match |
+| **1** | **GPU Execution Engine & Numerical Core (Done `v0.2`)** | PyTorch/CUDA vectorized geometry, batched $3\times 3$ linear algebra, mixed/double precision discipline, reproducible HDF5/SafeTensors checkpointing | 37/37 QA tests pass; $<10^{-11}$ CPU/CUDA parity; 100k-pt tetraquadric fit in 15.5s on RTX 5070 (~20x vs 306s baseline) |
+| **2** | **Universal Geometry: General CICYs, Quotients & Toric CYs** | Arbitrary CICY configuration matrices, free discrete quotients $X/\Gamma$, Kreuzer-Skarke toric hypersurfaces (via `CYTools`), adaptive importance sampling | Validated on $\ge 10$ diverse CICYs + $\ge 5$ KS toric CYs ($h^{1,1}=1\dots 5$); $\text{ESS} > 0.3$; $|\Omega|^2/\det g$ patch-invariant to $10^{-10}$ |
+| **3** | **Research-Grade Ricci-Flat Metrics** | Exact-Kähler-class $\phi$-networks, direct metric networks, hybrid spectral+neural ansätze, direct Ricci tensor $\mathcal{R}$ & Chern-Gauss-Bonnet $\chi(X)$ checks | Fermat quintic $\sigma < 10^{-3}$; multi-modulus CICY/toric $\sigma < 10^{-2}$; $\mathcal{R}$-measure verified; $\chi_{\text{GB}}$ within $1\%$ |
+| **4** | **General Vector Bundles & Non-Abelian HYM** | Monads, extensions, $TX/T^*X$, spectral covers; $SU(r)$ HYM solvers (Donaldson flow + neural/spectral residual minimization) | $SU(3)/SU(4)/SU(5)$ HYM residual $\|\Lambda F_H - \mu \mathbb{I}\|/\|\Lambda F_0\| < 0.05$; $\det H$ preserved to $10^{-12}$ |
+| **5** | **Full Kaluza-Klein Spectroscopy** | Matrix-free GPU Lanczos/LOBPCG, scalar $\Delta_0$, $(0,1)$- and $(p,q)$-form Hodge Laplacians, bundle-valued $\Delta_{\bar\partial, V}$, $\Gamma$-equivariant blocks | $B > 10^4$ bases on GPU; exact $\mathbb{CP}^3$/$\mathbb{T}^6$ $(p,q)$-spectra; Weyl's law & Hodge duality verified |
+| **6** | **Automated Cohomology, Harmonic Forms & Yukawas** | Automated Koszul/Čech representatives, neural + Galerkin harmonic projection, strong-form $\Delta_{\bar\partial}\nu = 0$ checks, non-abelian $\lambda_{IJK}$ & $Y_{IJK}$ | Strong-form $\|\bar\partial^\dagger \nu\|/\|\nu\| < 10^{-2}$; exact match with algebraic $\lambda_{IJK}$ benchmarks; full MC+truncation error budgets |
+| **7** | **Amortized Moduli-Space Physics & Phenomenology** | Conditional hypernetworks $g(z; t, \psi)$ & $H(z; t, \psi)$, stability-wall / conifold tracking, mass hierarchies, mixing angles, RGE export | Smooth evaluation across 2D+ moduli slices without retraining from scratch; wall-crossing & LCS asymptotics verified |
+| **8** | **Open-Source Release & Scientific Standard** | Benchmark suite vs literature (`cymetric`/`cyjax`), pre-trained model zoo, Sphinx docs, GPU Colab tutorials, CI/CD, JOSS / arXiv release paper | Public v1.0 release, reproducible paper figures, external community PR & benchmark protocol |
+
+---
+
+## Baseline Audit: Where `calabio` v0.1.0 Stands Today
+
+Before extending the toolkit, it is critical to keep clear sight of what is already rock-solid vs. what is currently prototype-scoped:
+
+- **Already implemented and QA-verified**:
+  - Multi-projective CICY defining equations, projected Newton polishing, exact signed Poincaré residue $\Omega_{123}$, intersection numbers, and cubic form $\kappa(t)$ ([`calabio.geometry.cicy`](file:///c:/Users/lucas/calabio/src/calabio/geometry/cicy.py)).
+  - Crofton / Shiffman-Zelditch samplers with exact sampling density $\rho$ for 3 hardcoded manifolds: Tian-Yau, Schoen, and Tetraquadric ([`calabio.geometry.sampling`](file:///c:/Users/lucas/calabio/src/calabio/geometry/sampling.py)).
+  - Algebraic multi-Kähler-modulus metric ansatz and PyTorch L-BFGS Monge-Ampère optimizer on CPU ([`calabio.metrics`](file:///c:/Users/lucas/calabio/src/calabio/metrics/__init__.py)).
+  - Unified redundant (`ProductBasis`) and non-redundant Gram-Schmidt (`TensorBasis`) function/section bases ([`calabio.bases`](file:///c:/Users/lucas/calabio/src/calabio/bases/__init__.py)).
+  - Volume-normalized `Geometry`, Galerkin scalar Laplacian, and line-bundle HYM Poisson solver ([`calabio.operators`](file:///c:/Users/lucas/calabio/src/calabio/operators/__init__.py)).
+  - Tetraquadric Koszul model search, explicit Type-1/Type-2 ambient zero modes, Galerkin harmonic projection, and physical Yukawa invariants ([`calabio.bundles`](file:///c:/Users/lucas/calabio/src/calabio/bundles/__init__.py)).
+  - Diagnostic matplotlib figure suite and 26-test pytest QA suite ([`tests/`](file:///c:/Users/lucas/calabio/tests/conftest.py)).
+- **Current bottlenecks blocking research-grade generality**:
+  1. CPU-only NumPy/PyTorch execution (40+ min for a single 3-point tetraquadric metric fit; dense $O(B^3)$ CPU `eigh` stalls beyond $B \sim 2000$).
+  2. Hand-coded point samplers for only 3 CICYs; no free quotients; no toric hypersurface / Kreuzer-Skarke support.
+  3. Purely algebraic Kähler ansatz ($\sigma \approx 0.088$ on tetraquadric); no neural $\phi$-network or direct metric network; no direct Ricci curvature $\mathcal{R}$ check.
+  4. Line-bundle sums only ($U(1)^r$); no non-abelian bundles ($SU(r)$ monads/extensions) or non-linear HYM solvers.
+  5. Hardcoded ambient zero-mode construction for a single tetraquadric model; scalar Laplacian only (no $(p,q)$-form or bundle-valued KK spectra).
+  6. Pointwise moduli fitting (no amortized/conditional neural operators over $(t, \psi)$).
+
+---
+
+## Phase 1: GPU Execution Engine, Numerical Precision & Data Infrastructure
+
+**Objective**: Make GPU acceleration first-class across the entire geometry $\to$ metric $\to$ operator pipeline without sacrificing the numerical precision required by differential geometry.
+
+### 1.1 Device Abstraction & Precision Policy
+- **Unified `DeviceContext` / dtype policy**:
+  - Introduce a clean configuration object (`device: cpu | cuda | mps`, `precision: fp64 | mixed | fp32`) passed explicitly rather than relying on global PyTorch state.
+  - **Strict precision tiers** (critical for CY numerical stability):
+    - *Always `float64`/`complex128`*: polynomial root polishing, Poincaré residue `det(dPb)`, coordinate Jacobians `J`, Cholesky/eigh of Gram and overlap matrices, and final evaluation of $\sigma$, $\mathcal{R}$, and Yukawa integrals.
+    - *Allowable `float32`/`bfloat16` (opt-in)*: neural-network hidden layers during early stochastic optimization (Adam/Muon), transitioning to `float64` L-BFGS / Gauss-Newton polishing at the end.
+- **Zero-copy PyTorch/NumPy interop & streaming chunked execution**:
+  - Refactor `MetricDataset`, `Geometry`, and basis evaluators to keep resident tensors on GPU when VRAM permits (e.g., 8–24 GB easily holds $10^5$–$10^6$ points) and automatically stream micro-batches with pinned host memory (`pin_memory=True`, `non_blocking=True`) for $10^6$–$10^7$ point datasets.
+
+### 1.2 Custom Vectorized GPU Kernels
+- **Fast closed-form $3\times 3$ complex Hermitian linear algebra**:
+  - On Calabi-Yau threefolds, nearly every inner loop performs millions of batched $3\times 3$ determinants, inverses, Cholesky factorizations, and eigenvalues.
+  - Implement exact closed-form batched $3\times 3$ `det3x3`, `inv3x3` (adjugate/cofactor formula), and `cholesky3x3` in PyTorch (`torch.compile` / optional Triton kernels). Avoids cuSOLVER launch overhead for tiny $3\times 3$ matrices — typically $5\times$–$15\times$ faster on GPU with exact analytical backward passes.
+- **GPU-native monomial & basis evaluation**:
+  - Port `eval_monomials`, `FactorLevels.eval`, and `TensorBasis.eval` to PyTorch tensor ops (supporting both CPU and CUDA), replacing Python loops over `nh` with vectorized prefix/suffix products for derivatives.
+  - Add a **PyTorch-native `Geometry`** backend so Galerkin matrix assembly (`E`, `O`, `M`, `r`) runs via GPU `zgemm`/`cgemm` (`torch.matmul`) with compensated summation (`float64` accumulators).
+
+### 1.3 Provenance, Checkpointing & Large-Dataset I/O
+- **Standardized HDF5 / Zarr + SafeTensors artifact format**:
+  - Replace ad-hoc `.npy`/`.npz` files with structured `calabio.io` containers storing:
+    - Manifold spec (config matrix / polytope vertices, defining polynomial coefficients, seed, hash).
+    - Point cloud (`Z`, `J`, `dpb2`, `Drho`, `w`, `omega123`, sampling scheme metadata, ESS, max polynomial residual).
+    - Trained metric / HYM model weights (`safetensors` + JSON config + training history + diagnostics).
+    - Software/hardware provenance (`calabio` version, git commit SHA, PyTorch/CUDA versions, RNG seeds).
+
+### Phase 1 Exit Criteria & QA Gates *(Completed in `v0.2.0`)*
+- [x] All Phase 0 & Phase 1 QA tests pass identically on both `device="cpu"` and `device="cuda"` (`37/37` passing, `< 10^{-11}` parity in `float64` for kernels/bases/operators).
+- [x] Full-scale tetraquadric metric fit (`100k` train / `30k` test, 30 iters) runs in **15.5s per $\tau$** on RTX 5070 Laptop GPU (matching reference $\sigma = 0.0882$, ~20x faster than the reported 306s run; ~45s across 3 $\tau$ points, well under `< 2` minutes).
+- [x] Round-trip save/load tests for HDF5 point clouds (`h5py`) and self-contained SafeTensors metric checkpoints preserve bit-exact arrays and manifold SHA-256 verification.
+
+---
+
+## Phase 2: Universal Geometry Engine — General CICYs, Quotients & Toric Hypersurfaces
+
+**Objective**: Remove every hardcoded manifold assumption so a user can pass *any* CICY configuration matrix, discrete symmetry group $\Gamma$, or 4D reflexive polytope from the Kreuzer-Skarke database.
+
+### 2.1 General Complete-Intersection Calabi-Yau (CICY) Engine
+- **Automatic Crofton / Shiffman-Zelditch Point Sampler for Arbitrary CICYs**:
+  - Given any configuration matrix $Q = (q_{jf})$ in $\prod_{f=1}^F \mathbb{P}^{n_f}$ with $\sum_f n_f - K = 3$:
+    1. Automatically find all valid linear-subspace intersection patterns $\mathbf{m} = (m_1, \dots, m_F)$ with $\sum m_f = 3$ and nonzero intersection number $\int_X \prod_f J_f^{n_f - m_f} > 0$.
+    2. For codimension $K = 1$ (hypersurfaces) or triangular/block-decomposable systems: use exact FFT + companion-matrix root finding (generalizing `_line_roots`).
+    3. For general coupled multi-polynomial systems ($K \ge 2$): implement GPU-batched **homotopy continuation** (polyhedral / total-degree start systems) or **multi-start Newton / Levenberg-Marquardt with deflation** to find *all* Bézout roots on each random linear slice, verifying root completeness against the exact topological intersection number $\int_X \prod_f J_f^{n_f - m_f}$!
+    4. Support equal-weight or variance-minimizing mixtures over multiple intersection patterns to guarantee uniform coverage across all projective factors (preventing low ESS on skewed CICYs).
+- **CICY Database & Topological Invariants**:
+  - Built-in loader for the standard 7,890 CICY list (by CICY ID or configuration matrix), computing:
+    - Triple intersection numbers $d_{ijk}$, second Chern class $c_2(TX) \cdot J_f$, Euler characteristic $\chi(X)$, and Kähler cone generators (for favorable CICYs, with explicit warning/handling for non-favorable ones).
+- **Exact Global Holomorphic 3-Form $\Omega$**:
+  - Extend `residue_data(holomorphic=True)` with automated verification across overlapping affine patches and coordinate eliminations (`rank=0` vs `rank=1`, `patch_rank=0` vs `patch_rank=1`), including explicit phase consistency test $\Omega^{(2)}_{123} = \det(\partial z^{(1)} / \partial z^{(2)}) \Omega^{(1)}_{123}$.
+
+### 2.2 Free Discrete Quotients $X / \Gamma$
+*(Essential for realistic 3-generation heterotic string phenomenology — e.g., $\mathbb{Z}_2, \mathbb{Z}_3, \mathbb{Z}_5, \mathbb{Z}_2 \times \mathbb{Z}_2, Q_8, \text{Dic}_3$ quotients of Schoen, Tian-Yau, Tetraquadric, and Bicubic!)*
+- **Group Action Representation**:
+  - Define a `DiscreteSymmetry` class encoding faithful projective linear actions $g \in \Gamma$ on homogeneous coordinates (including permutations of identical projective factors + phase/matrix actions) and induced action on $\Omega$ (verifying holomorphic invariance $g^*\Omega = \Omega$ for CY quotients).
+- **Equivariant Defining Polynomials & Fixed-Point Verification**:
+  - Automated projection of random polynomial coefficients onto the $\Gamma$-invariant subspace (Reynolds operator), plus numerical fixed-point-free check (confirming no $z \in X$ satisfies $g \cdot z \sim z$ for $g \neq e$).
+- **Equivariant Sampling & Quotient Integration**:
+  - Either sample orbits $\{g \cdot z : g \in \Gamma\}$ symmetrically (eliminating variance from symmetry breaking!) or fold into a fundamental domain; verify $\mathrm{Vol}(X/\Gamma) = \mathrm{Vol}(X)/|\Gamma|$.
+- **Equivariant Function/Section Bases & Wilson Lines**:
+  - Project `TensorBasis` and `Piece` onto irreducible representations of $\Gamma$ (supporting both trivial and non-trivial Wilson-line characters $\chi: \Gamma \to U(1)$ or higher-rank representations).
+
+### 2.3 Toric Hypersurfaces (Kreuzer-Skarke / Batyrev Construction)
+- **Clean Integration with `CYTools` (optional dependency) + Native Toric Core**:
+  - Accept a 4D reflexive polytope $\Delta^\circ$ (vertices, Kreuzer-Skarke ID, or `CYTools` `Polytope`/`Triangulation`/`CalabiYau` object).
+  - Extract fan rays, fine regular star triangulation (FRST), Stanley-Reisner ideal $\mathcal{I}_{\text{SR}}$, GLSM charge matrix $Q_a^i$ ($a = 1 \dots h^{1,1}$, $i = 1 \dots h^{1,1}+4$), Mori cone, Kähler cone, triple intersection numbers $\kappa_{abc}$, and $c_2(TX)$.
+- **Toric Cox-Coordinate Charts & Generalized Fubini-Study Metrics**:
+  - Implement maximal-cone affine patch selection (using the triangulation's maximal cones $\sigma$ so non-cone coordinates are set to 1 while staying strictly away from the Stanley-Reisner locus!).
+  - Implement GLSM / generalized Fubini-Study ambient Kähler potentials $K_{\text{FS}}(z; t)$ in Cox coordinates (both exact moment-map / Symplectic-Delzant Kähler potentials via Newton solve of D-term equations $\sum_i Q_a^i |z_i|^2 = t_a$ AND algebraic toric section potentials $\sum_a c_a \log \sum_\alpha |s^{(a)}_\alpha(z)|^2$ from lattice points of polytope divisors).
+- **Toric Poincaré Residue & Point Sampling**:
+  - Exact toric residue $\Omega$ in Cox coordinates using the toric Euler form $\Omega_{\mathbb{P}_\Sigma} = \sum \det(\dots) z \cdot dz$ divided by $\partial_b p$, verified for patch-to-patch transformation invariance across adjacent maximal cones!
+  - Toric point sampling via intersection with random $\mathbb{P}^1$ curves / complete-intersection auxiliary hypersurfaces in $\mathbb{P}_\Sigma$ (e.g., `cyjax`/Butbaia et al. toric sampling or MCMC / normalizing-flow importance sampling on $X$ with exact Jacobian weight $\rho$).
+
+### 2.4 Adaptive Importance Sampling Near Singularities & Cone Boundaries
+- Near Kähler cone walls (shrinking cycles/divisors) or complex-structure discriminants (near-conifold throats), uniform Crofton sampling suffers severe weight variance (ESS $\to 0$).
+- Implement **adaptive importance sampling**:
+  - Monitor ESS and local curvature/residue spikes (`1 / dpb2` outliers).
+  - Support mixture/stratified resampling or lightweight normalizing-flow proposal distributions trained to approximate $|\Omega|^2 / \rho \approx \text{const}$ while retaining unbiased importance weights.
+
+### Phase 2 Exit Criteria & QA Gates
+- [ ] General CICY sampler automatically samples and verifies $\text{resid} < 10^{-12}$ and MC volume within $2\%$ of $\kappa(t)$ on **10+ CICYs** spanning codimensions $K = 1, 2, 3, 4$ (including Quintic, Bicubic, Tetraquadric, Schoen, Tian-Yau, and a $h^{1,1}=5$ CICY).
+- [ ] Free-quotient QA test on the $\mathbb{Z}_5$ quintic and $\mathbb{Z}_2 \times \mathbb{Z}_2$ tetraquadric confirms exact $\Gamma$-invariance of $P(z)$, $\Omega$, and $|\Gamma|$-fold volume reduction.
+- [ ] Toric hypersurface QA suite validates Cox-coordinate Poincaré residue patch invariance ($<10^{-10}$), exact intersection numbers, and MC volume agreement on at least **5 Kreuzer-Skarke hypersurfaces** (spanning $h^{1,1} = 1, 2, 3, 4, 5$, including $\mathbb{P}^4[5]$ and $\mathbb{P}_{11222}[8]$ / K3-fibered CYs).
+
+---
+
+## Phase 3: Research-Grade Ricci-Flat Metric Learning
+
+**Objective**: Upgrade metric accuracy from $\sigma \sim 10^{-1}$ (low-degree algebraic ansatz) to $\sigma \sim 10^{-3}$–$10^{-4}$ across arbitrary CICYs and toric CYs, with exact Kähler-class control and direct Ricci-curvature verification.
+
+### 3.1 Pluggable Metric Model Zoo (`calabio.metrics.models`)
+Every metric model implements one clean protocol: `metric_pullback(batch, t, psi) -> g (n, 3, 3)` plus `kahler_potential(...)` where applicable.
+
+1. **Higher-Degree Algebraic / Donaldson-Type Kähler Potential** *(upgrade of current `MetricModel`)*:
+   - Support arbitrary multi-piece line-bundle combinations (automatically generated from Kähler cone generators, not just 1 mixed + $F$ factors).
+   - Add **Donaldson balanced-metric T-operator initialization** before L-BFGS to provide a near-optimal starting point and prevent poor local minima.
+   - Support **$\Gamma$-equivariant Hermitian matrices** $H$ (block-diagonalized in irreps, cutting parameter counts by $|\Gamma|$).
+2. **Exact-Kähler-Class Neural $\phi$-Network (`PhiNetworkMetric`)** *(gold standard for physics because $d\omega = 0$ and $[\omega] = t$ hold identically!)*:
+   - Parameterize $K(z) = K_{\text{FS}}(z; t) + \phi_\theta(z)$, so $g_{a\bar b} = g^{\text{FS}}_{a\bar b} + \partial_a \partial_{\bar b} \phi_\theta(z)$.
+   - Feed **scale-invariant bihomogeneous spectral features** $u^{(f)}_{ij} = z^{(f)}_i \bar z^{(f)}_j / \|z^{(f)}\|^2$ (or toric Cox-invariant monomial ratios) into smooth MLPs / ResNets with $C^\infty$ activations (`GELU`, `SiLU`, `tanh`, or quadratic/biharmonic activations — *never* `ReLU`, whose second derivative vanishes almost everywhere!).
+   - Compute $\partial_a \partial_{\bar b} \phi_\theta$ directly in local coordinates (pulling back via $J$) using vectorized `torch.func.vmap` + `jacrev(jacrev(...))` on GPU.
+   - Enforce positive-definiteness via smooth log-barrier / eigenvalue floor penalty during early training and verify $\lambda_{\min}(g) > 0$ everywhere on held-out points.
+3. **Hybrid Algebraic + Neural Residual Metric (`HybridMetric`)**:
+   - $K(z) = K_{\text{alg}}(z; H, \theta) + \phi_{\text{NN}}(z)$: captures global geometry quickly via the algebraic ansatz and polishes high-frequency curvature features with a compact neural residual.
+4. **Direct Hermitian Metric Correction Networks (`DirectMetric`: additive, multiplicative, spectral)** *(following `cymetric`)*:
+   - $g_{\text{CY}} = g_{\text{FS}} (\mathbb{I} + \Phi_\theta)$ or $g_{\text{FS}} + \Phi_\theta$ with composite loss:
+     $$\mathcal{L} = w_{\text{MA}} \mathcal{L}_{\text{MA}} + w_{\text{d}\omega} \mathcal{L}_{\text{Kähler}} + w_{\text{trans}} \mathcal{L}_{\text{transition}} + w_{\text{vol}} \mathcal{L}_{\text{vol}} + w_{\text{Ric}} \mathcal{L}_{\text{Ricci}}$$
+   - Useful for very high $h^{1,1}$ toric CYs where evaluating $\partial\bar\partial \phi$ via nested AD is expensive, while keeping `PhiNetworkMetric` as the default when exact Kähler closure is needed for downstream Hodge/Laplacian operators.
+
+### 3.2 Second-Order & Hybrid Optimizers
+- **Two-stage training pipeline**:
+  - Stage 1: Stochastic mini-batch optimization (AdamW / CosineAnnealing / Muon) on GPU for rapid global basin discovery.
+  - Stage 2: Full-batch or large-batch **L-BFGS (strong Wolfe)** or **K-FAC / damped Gauss-Newton** in `float64` (critical to drive $\sigma$ from $10^{-2}$ down to $10^{-4}$!).
+- **Loss functions**:
+  - Scale-invariant Monge-Ampère $L^2$, $L^1$ (Huber/Charbonnier smoothed), and $\log$-MA loss $\langle (\log(\eta/\langle\eta\rangle))^2 \rangle_\Omega$ (the log-MA loss penalizes both $\eta \to 0$ degeneracy and $\eta \to \infty$ spikes symmetrically!).
+
+### 3.3 Independent Differential-Geometric Verification Suite
+Never trust $\sigma$ alone! Build `calabio.metrics.verify` to compute:
+- **$\sigma$-measure** ($L^1$ and $L^2$ MA error on held-out points) & **$\delta$-deformation** vs $g_{\text{FS}}$.
+- **Direct Ricci tensor $\mathcal{R}$-measure**:
+  - Compute $R_{a\bar b} = -\partial_a \partial_{\bar b} \log \det g$ via automatic differentiation in local coordinates and evaluate the dimensionless normalized Ricci scalar norm $\mathcal{R} = \mathrm{Vol}^{1/3} \int_X |R| \, \mathrm{dvol} / \int_X \mathrm{dvol}$.
+- **Kähler closure error** $\|d\omega\|$ (must be $\sim 10^{-15}$ for $\phi$-networks; quantitatively monitored for direct metric networks).
+- **Patch transition consistency** $\|g^{(2)} - T^\dagger g^{(1)} T\|$ across overlapping patches.
+- **Riemann curvature & Chern-Gauss-Bonnet topological check**:
+  - Compute the full curvature tensor $R_{a\bar b c\bar d}$ and evaluate the Euler characteristic integral $\chi_{\text{GB}} = \int_X c_3(TX)$ against the exact topological $\chi(X)$! (A gold-standard sanity check that third-order metric derivatives are well-behaved.)
+
+### Phase 3 Exit Criteria & QA Gates
+- [ ] **Fermat Quintic benchmark**: `PhiNetworkMetric` achieves $\sigma < 10^{-3}$ and $\mathcal{R} < 10^{-2}$ on held-out points in $< 5$ minutes on a single GPU.
+- [ ] **Multi-modulus CICY benchmarks** (Tetraquadric, Schoen, Tian-Yau): $\sigma < 10^{-2}$ (an order-of-magnitude improvement over v0.1's $0.088$), with exact Kähler closure $\|d\omega\| < 10^{-13}$ and MC volume matching $\kappa(t)$ to $< 0.2\%$.
+- [ ] **Toric hypersurface benchmark**: $\sigma < 2 \times 10^{-2}$ on a $h^{1,1} \ge 2$ Kreuzer-Skarke CY, with $\chi_{\text{GB}}$ matching topological $\chi(X)$ within $5\%$.
+
+---
+
+## Phase 4: General Holomorphic Vector Bundles & Non-Abelian HYM Solvers
+
+**Objective**: Expand from abelian line-bundle sums ($U(1)^r$) to general $SU(r)$ holomorphic vector bundles ($r = 2, 3, 4, 5$) needed for realistic heterotic GUT models ($E_6$, $SO(10)$, $SU(5)$).
+
+### 4.1 Unified Vector Bundle Abstraction (`calabio.bundles.definitions`)
+Define a clean `VectorBundle` base class supporting:
+1. **Line-Bundle Sums**: $V = \bigoplus_{a=1}^r L_a$ with $\sum c_1(L_a) = 0$ (already present, generalized to any CICY/toric CY).
+2. **Monad Bundles**:
+   $$0 \longrightarrow V \longrightarrow B \xrightarrow{\;f\;} C \longrightarrow 0, \qquad B = \bigoplus_i \mathcal{O}(b_i), \; C = \bigoplus_j \mathcal{O}(c_j)$$
+   - Automatic check of generic injectivity / rank of the polynomial map $f(z)$ across sampled points on $X$.
+   - Induced reference fiber metric $H_0(z)$ from the orthogonal projection onto $\ker f(z) \subset B$ (using the ambient FS metric on $B$).
+3. **Extension Bundles**:
+   $$0 \longrightarrow V_1 \longrightarrow V \longrightarrow V_2 \longrightarrow 0$$
+   parameterized by extension classes $e \in \mathrm{Ext}^1(V_2, V_1) \cong H^1(X, V_2^* \otimes V_1)$, with explicit smooth transition matrices and reference Hermitian metric $H_0$.
+4. **Tangent & Cotangent Bundles ($TX$, $T^*X$)**:
+   - Standard embedding ($V = TX$, where the Ricci-flat CY metric itself *is* the exact HYM metric with $F_{ab} = 0$, $\Lambda F = 0$ — an extraordinary exact testbed for non-abelian HYM solvers!).
+5. **Spectral Cover Bundles** *(later sub-milestone)*:
+   - For elliptically fibered CYs (Weierstrass models in toric ambients), constructing $SU(r)$ bundles via Fourier-Mukai transforms.
+
+### 4.2 Automated Bundle Topology & Stability Pre-Checks
+- Compute $c_1(V)$, $c_2(V)$, $c_3(V)$ (generation count $N_{\text{gen}} = \frac{1}{2}|\int_X c_3(V)|$), and check heterotic anomaly cancellation $c_2(TX) - c_2(V) \in \text{Mori cone}$ (effective M5-brane class).
+- **Slope-stability cone / Hoppe's criterion checker**:
+  - For line-bundle sums: exact locus $\mu(L_a) = 0$ in the Kähler cone (generalizing `slope_zero_t` to arbitrary $h^{1,1}$ and $r$).
+  - For monads/extensions: automated check of destabilizing sub-bundles $F \subset V$ via cohomology $H^0(X, \Lambda^p V \otimes L^*)$ to locate the interior of the stability chamber and detect walls of marginal stability.
+
+### 4.3 Non-Abelian HYM Solvers (`calabio.operators.hym_nonabelian`)
+We need to solve the Hermitian-Yang-Mills equation on a rank-$r$ bundle with local frame / embedding:
+$$g^{a\bar b} F_{a\bar b}(H) = g^{a\bar b} \partial_{\bar b}\!\left(H^{-1} \partial_a H\right) = \mu \, \mathbb{I}_r$$
+where $H(z)$ is a Hermitian positive-definite $r \times r$ bundle metric transforming covariantly across patches / trivializations.
+
+- **Parameterization guaranteeing $H = H^\dagger \succ 0$ and $\det H = \det H_0$**:
+  - For $SU(r)$ bundles: $H(z) = H_0(z)^{1/2} \exp\!\big(\Phi_\theta(z)\big) H_0(z)^{1/2}$ where $\Phi_\theta(z)$ is a global traceless Hermitian endomorphism ($\Phi_\theta \in \Gamma(\mathrm{End}_0(V))$ with $\Phi_\theta = \Phi_\theta^\dagger$, $\mathrm{Tr}\,\Phi_\theta = 0$).
+  - For line bundles ($r=1$): seamlessly specializes to $H = H_0 e^{-\psi}$ (backward compatible with v0.1!).
+- **Three Complementary Solvers**:
+  1. **Spectral / Galerkin + Neural PINN Hybrid for Line Bundles ($r=1$)**:
+     - Solve $\Delta \psi = 2(\Lambda F_0 - c)$ first in a GPU `TensorBasis` (fast global solve), then optionally refine $\psi = \psi_{\text{Gal}} + \psi_{\text{NN}}$ by minimizing the strong-form PDE residual $\langle |\Delta \psi - 2(\Lambda F_0 - c)|^2 \rangle_{\text{dvol}}$ on GPU — overcoming the high-frequency truncation bottleneck visible in v0.1's HYM residuals!
+  2. **Neural / Spectral HYM Residual Minimization ($r > 1$)**:
+     - Represent $\Phi_\theta(z)$ via a gauge-covariant neural network (e.g., mapping ambient bihomogeneous features to $\mathrm{End}_0(B)$ and projecting onto $V = \ker f$ via $P_V \Phi P_V$ for monads!).
+     - Compute $F_{a\bar b} = \bar\partial_b (H^{-1} \partial_a H)$ via exact GPU AD in local coordinates and minimize:
+       $$\mathcal{L}_{\text{HYM}} = \int_X \|\Lambda F_H - \mu \mathbb{I}_r\|_F^2 \, \mathrm{dvol}$$
+       with AdamW + L-BFGS polishing.
+  3. **Generalized Donaldson T-Operator / Yang-Mills Heat Flow ($r > 1$)** *(for monads & globally generated bundles)*:
+     - Implement GPU-accelerated generalized Donaldson balanced-bundle iterations (Douglas-Karp-Lukic-Reinbacher / Anderson-Gray-Lukas-Palti) as both a standalone algebraic solver and a warm-start initializer for neural HYM refinement!
+
+### Phase 4 Exit Criteria & QA Gates
+- [ ] **Exact Standard Embedding QA ($V = TX$)**: Starting from a perturbed non-HYM fiber metric $H_0 \neq g_{\text{CY}}$ on the Quintic / Tetraquadric, the non-abelian $SU(3)$ HYM solver recovers $H \propto g_{\text{CY}}$ up to constant rescaling, driving $\|\Lambda F_H\|_F / \|\Lambda F_0\|_F < 10^{-2}$ and matching the exact Chern curvature $F_{a\bar b} = R_{a\bar b}$!
+- [ ] **Line-bundle hybrid QA**: On the tetraquadric model, adding neural strong-form refinement reduces HYM $L^1$/RMS residuals by $\ge 5\times$ compared to $J=3$ Galerkin alone, while preserving $\sum_{a=1}^3 \psi_a = 0$ to $<10^{-10}$.
+- [ ] **Monad $SU(3)$ / $SU(4)$ benchmark** (e.g., standard $SU(3)$ monad on the Quintic or Bicubic): HYM residual drops by $> 95\%$, $\det H = \det H_0$ to $<10^{-12}$, and patch-transition gauge covariance holds to $<10^{-10}$.
+
+---
+
+## Phase 5: Full Kaluza-Klein Spectroscopy Engine
+
+**Objective**: Scale spectral calculations to large bases on GPU and extend from scalar Laplacians $\Delta_0$ to the full $(p,q)$-form and bundle-valued Kaluza-Klein spectrum.
+
+### 5.1 GPU-Accelerated & Matrix-Free Eigensolvers
+- **Dense GPU Generalized Eigensolver** (for $B \le 5000$):
+  - Assemble $E, O$ directly in GPU `complex128` memory via batched `torch.matmul` and solve via `torch.linalg.eigh` on GPU.
+- **Matrix-Free Iterative Eigensolvers** (for $B > 5000$ up to $B \sim 50{,}000+$):
+  - Implement GPU **LOBPCG / Shift-Invert Lanczos** computing only matrix-vector products $v \mapsto E v$ and $v \mapsto O v$ (with block-diagonal / level-diagonal preconditioning) so we can find the lowest $K = 50\dots 500$ KK modes without ever allocating $O(B^2)$ matrices!
+- **Symmetry-Adapted Block Diagonalization**:
+  - For manifolds with discrete symmetries $\Gamma$ (e.g., Fermat quintic $S_5 \ltimes \mathbb{Z}_5^4$ or quotient symmetries), decompose the basis into $\Gamma$-irreps to compute exact multiplicities and accelerate diagonalization by $10\times$–$100\times$.
+
+### 5.2 Higher-Form & Bundle-Valued Hodge Laplacians
+1. **Scalar Laplacian $\Delta_0 = 2 \bar\partial^\dagger \bar\partial$**:
+   - Already implemented; add Weyl's law asymptotic diagnostics ($N(\Lambda) \sim \frac{\mathrm{Vol}}{(4\pi)^3 \cdot 6} \Lambda^3$) and neural/Rayleigh-Ritz eigenfunction refinement for individual low-lying KK modes.
+2. **$(0,1)$-Form & $(1,0)$-Form Hodge Laplacian $\Delta_{\bar\partial} = \bar\partial \bar\partial^\dagger + \bar\partial^\dagger \bar\partial$**:
+   - Determines the massive vector / complex-structure / Kähler-moduli KK towers and verifies $b^{0,1}(X) = h^{0,1}(X) = 0$ (no zero modes on a strict $SU(3)$ CY3) and $b^{1,1} = h^{1,1}$, $b^{2,1} = h^{2,1}$!
+   - Implement exact exterior derivative $\bar\partial$ and adjoint $\bar\partial^\dagger$ (using Hodge star $\star_g$ on $(p,q)$-forms in local coordinates) in weak Galerkin form:
+     $$\mathcal{E}(\alpha, \beta) = \int_X \left(\langle \bar\partial \alpha, \bar\partial \beta \rangle_g + \langle \bar\partial^\dagger \alpha, \bar\partial^\dagger \beta \rangle_g\right) \mathrm{dvol}$$
+   - Construct spanning bases of $(0,1)$-forms via $f_b(z) \, \theta^{(k)}_{\bar a}(z)$ (ambient $\bar\partial$-pulled-back frame forms tensored with `TensorBasis`).
+3. **Bundle-Valued Dolbeault Laplacian $\Delta_{\bar\partial, V} = \bar\partial_V \bar\partial_{H,g}^\dagger + \bar\partial_{H,g}^\dagger \bar\partial_V$ on $\Omega^{0,q}(X, V)$**:
+   - Directly outputs BOTH the **massless chiral matter zero modes** ($\lambda = 0$, multiplicity $= h^q(X, V)$) AND the **massive charged KK matter tower** ($\lambda > 0$, critical for threshold corrections and Swampland/KK-scale bounds!).
+   - Also provides an *independent cross-check* of harmonic zero modes computed in Phase 6!
+4. **$(1,1)$- and $(2,1)$-Form Harmonic Moduli Metrics** *(connects to Weil-Petersson & Kähler moduli space geometry!)*:
+   - Computing harmonic $(1,1)$-forms and $(2,1)$-forms gives direct numerical access to the moduli-space Kähler metric $G_{i\bar j}^{\text{moduli}}$!
+
+### Phase 5 Exit Criteria & QA Gates
+- [ ] **Exact $\mathbb{CP}^3$ $(0,q)$-form spectrum** and **flat $\mathbb{T}^6$ $(p,q)$-form spectrum** match analytical eigenvalues and multiplicities to $< 1\%$ (and exact $b^{p,q}$ Betti numbers on $\mathbb{T}^6$).
+- [ ] **Fermat Quintic scalar KK spectrum** matches published benchmark eigenvalues (Ashmore 2020 / Braun et al. 2008) to $< 1\%$ for the lowest 20+ modes, reproducing exact $S_5 \ltimes \mathbb{Z}_5^4$ degeneracies.
+- [ ] **Bundle-valued $\Delta_{\bar\partial, L}$ on the tetraquadric**: zero-mode count equals $h^1(X, L_k) = (2, 2, 4)$ cleanly separated by a physical KK mass gap from massive modes.
+
+---
+
+## Phase 6: Automated Cohomology, Harmonic Zero Modes & Physical Yukawas
+
+**Objective**: Eliminate all manual model-specific code so that *any* manifold + bundle specification produces verified harmonic zero modes, exact-checked holomorphic Yukawas, matter Kähler metrics, and canonically normalized physical Yukawas.
+
+### 6.1 Automated Ambient Cohomology Representative Engine (`calabio.bundles.representatives`)
+- **Automated Koszul / Bott-Borel-Weil / Čech-Dolbeault Engine**:
+  - Generalize the hand-coded tetraquadric Type-1/Type-2 representatives into an automated symbolic-to-numerical compiler:
+    - For line bundles on arbitrary CICYs & toric hypersurfaces: traverse the Koszul complex $0 \to \Lambda^K N^* \otimes L \to \dots \to L \to L|_X \to 0$, compute ambient Bott-Borel-Weil / toric cohomology groups $H^q(A, \Lambda^p N^* \otimes L)$, and automatically construct explicit smooth $(0,1)$-form representatives $\nu_0 \in \Omega^{0,1}(X, L)$ (including solving the $\mathbb{P}^n$ / toric $\bar\partial$-primitive PDEs programmatically for arbitrary degrees!).
+    - For monads $0 \to V \to B \xrightarrow{f} C \to 0$: extract $H^1(X, V) \cong \mathrm{coker}\big(H^0(X, B) \to H^0(X, C)\big) \oplus \ker\big(H^1(X, B) \to H^1(X, C)\big)$ and construct explicit smooth $\bar\partial_V$-closed $(0,1)$-form representatives via the connecting homomorphism $\delta: H^0(X, C) \to H^1(X, V)$ using the right-inverse $f^\dagger (f f^\dagger)^{-1}$ of $f$!
+    - For extensions $0 \to V_1 \to V \to V_2 \to 0$: construct explicit representatives from the long exact cohomology sequence.
+  - **Mandatory $\bar\partial_V$-closure verification**: numerically verify $\|\bar\partial_V \nu_0\| < 10^{-10}$ on every generated representative!
+
+### 6.2 Hybrid Galerkin + Neural Harmonic Representative Solvers
+In any fixed cohomology class $[\nu_0] \in H^1(X, V)$, the unique harmonic representative minimizes the $L^2(H, g)$ norm over exact shifts:
+$$\nu_{\text{harm}} = \nu_0 + \bar\partial_V s, \qquad s = \arg\min_{s \in \Gamma(X, V)} \int_X \|\nu_0 + \bar\partial_V s\|_{H,g}^2 \, \mathrm{dvol}$$
+- **Why this variational formulation is gold**: Adding $\bar\partial_V s$ guarantees $\nu$ stays strictly inside the exact cohomology class $[\nu_0]$ — it can *never* collapse to $\nu = 0$!
+- **Two-Stage Solver**:
+  1. **GPU Galerkin Projection** (generalizing `harmonic_projection` to rank-$r$ bundles and arbitrary $J_s$ on GPU) for rapid global projection.
+  2. **Neural Exact-Shift Refinement (`NeuralHarmonicSolver`)**: parameterize $s_\theta(z) \in \Gamma(X, V)$ with a smooth bundle-valued neural network (bihomogeneous inputs $\times$ ambient sections of $V$), compute $\bar\partial_V s_\theta$ by GPU AD, and minimize $\|\nu_0 + \bar\partial_V s_\theta\|_{H,g}^2$ + optional strong-form harmonicity loss $\|\bar\partial_{H,g}^\dagger (\nu_0 + \bar\partial_V s_\theta)\|^2$!
+- **Strong-Form Harmonicity Diagnostic**:
+  - Implement explicit pointwise $\bar\partial_{H,g}^\dagger \nu = -g^{a\bar b} H^{-1} \partial_a (H \nu_{\bar b})$ via GPU AD (accounting for the Ricci-flat Christoffel / $\det g$ volume identity on Kähler manifolds!) and report the normalized co-closure residual $\|\bar\partial^\dagger_{H,g} \nu\|_{L^2} / \|\nu\|_{L^2}$.
+
+### 6.3 General Yukawa Couplings & Exact Algebraic Cross-Checks
+- **Non-Abelian Trilinear Couplings**:
+  - Support arbitrary gauge-invariant contractions $\mathcal{T}_{abc}$ (e.g., $\epsilon_{abc}$ for $SU(3)$, $\delta_a^b$ for $V \otimes V^*$, $\Lambda^2 V \otimes \Lambda^2 V \otimes V$ for $SU(5)$ $\mathbf{10}\cdot\mathbf{10}\cdot\mathbf{5}_H$, etc.):
+    $$\lambda_{IJK} = \int_X \Omega \wedge \mathcal{T}\!\left(\nu^{(1)}_I \wedge \nu^{(2)}_J \wedge \nu^{(3)}_K\right)$$
+- **Exact Algebraic Geometry Cross-Check** (optional `SymPy` / `Macaulay2` bridge):
+  - For polynomial-ring / Koszul / monad models where the holomorphic Yukawa tensor $\lambda_{IJK}$ is algebraically computable (up to overall normalization & basis choice), provide an automated algebraic comparison module! This cleanly separates Monte Carlo integration errors from metric/HYM/harmonic-form errors.
+- **Complete Error Budget**:
+  - Every reported physical Yukawa tensor $Y_{IJK}$ and singular-value vector $\sigma_i(Y)$ ships with a structured error decomposition:
+    1. Monte Carlo sampling error (jackknife / batch standard error).
+    2. Metric approximation sensitivity (CY vs higher-accuracy CY / $\sigma$ scaling).
+    3. HYM truncation/residual sensitivity.
+    4. Harmonic projection convergence ($J_s$ progression / co-closure residual $\|\bar\partial^\dagger \nu\|$).
+
+### Phase 6 Exit Criteria & QA Gates
+- [ ] Automated representative generator reproduces all 3 bundles of the tetraquadric model with zero model-specific code, matching v0.1 holomorphic Yukawas to $< 10^{-10}$ on identical points.
+- [ ] Strong-form co-closure residual $\|\bar\partial^\dagger_{H,g} \nu\| / \|\nu\|$ drops by $> 10\times$ after hybrid Galerkin+neural harmonic solving, and holomorphic Yukawa invariance $|\lambda_{\text{harm}} - \lambda_{\text{amb}}| / |\lambda_{\text{amb}}|$ remains consistent with zero within $1.5\sigma_{\text{MC}}$.
+- [ ] **Published Literature Benchmark**: Reproduce the canonical physical Yukawa couplings on at least one non-abelian $SU(3)$ monad or standard-embedding model (e.g., Quintic $\mathbf{27}^3$ / Schoen / Tetraquadric line-bundle model from Constantin et al. / Larfors et al. / Ashmore et al.) within quoted uncertainties.
+
+---
+
+## Phase 7: Amortized Moduli-Space Learning & Phenomenology Interface
+
+**Objective**: Turn single-point calculations into smooth, differentiable functions of Kähler moduli $t \in \mathcal{K}(X)$ and complex-structure moduli $\psi \in \mathcal{M}_{\text{cs}}(X)$, enabling real phenomenological scans.
+
+### 7.1 Moduli-Conditioned Neural Operators (Amortized Learning)
+- **Conditional Metric & HYM Networks**:
+  - Train $g_{\text{CY}}(z; t, \psi)$ and $H_{\text{HYM}}(z; t, \psi)$ via **FiLM / hypernetwork / attention conditioning** on $(t, \psi)$ across a moduli region, eliminating the need to re-optimize from scratch at every moduli point.
+  - Pair with **fast few-step test-time adaptation** (5–10 L-BFGS steps at any target $(t^*, \psi^*)$) to guarantee research-grade accuracy ($\sigma < 10^{-3}$) everywhere along a trajectory.
+- **Moduli-Space Continuation & Path Following**:
+  - Automatic predictor-corrector continuation along arbitrary 1D/2D curves in $(t, \psi)$-space (e.g., slope-zero loci, stability walls, conifold trajectories, large complex structure / large volume limits).
+  - Track complex-structure deformations dynamically by re-polishing point clouds along $\psi(s)$ (or smooth transport via implicit function theorem) with automatic resampling when ESS drops below threshold.
+
+### 7.2 Phenomenological Observables & RGE Export
+- **Physical Spectrum & Flavor Observables (`calabio.pheno`)**:
+  - Extract Yukawa mass-ratio hierarchies ($\sigma_1 : \sigma_2 : \sigma_3$), rank & texture-zero structure, CKM/PMNS mixing matrices (when both up- and down-type / lepton Yukawas are present), and KK mass scale $M_{\text{KK}} = \sqrt{\lambda_1} / \mathrm{Vol}^{1/6}$ vs string/GUT scale.
+  - Evaluate moduli derivatives $\partial_t Y_{IJK}, \partial_\psi Y_{IJK}$ to study sensitivity to moduli stabilization and detect flavor-hierarchy sweet spots.
+- **Standard Output Formats for Downstream BSM/RGE Tools**:
+  - Export UV GUT-scale boundary conditions (Yukawa matrices, gauge couplings, KK thresholds) in standard JSON/SLHA-compatible formats for running down to the electroweak scale via external RGE packages.
+
+### Phase 7 Exit Criteria & QA Gates
+- [ ] Amortized conditional model on the tetraquadric slope-zero curve ($\tau \in [0.4, 2.5]$) predicts $\sigma < 2 \times 10^{-2}$ zero-shot at unseen intermediate $\tau$ values, and $< 5 \times 10^{-3}$ after 10 L-BFGS fine-tuning steps.
+- [ ] Smooth, reproducible moduli-scan plots of $M_{\text{KK}}(\tau, \psi)$ and $\sigma_i(Y(\tau, \psi))$ with continuous error bands and verified large-volume / symmetry-point limits (e.g., $\tau \leftrightarrow 1/\tau$ symmetry when present).
+
+---
+
+## Phase 8: Open-Source Ecosystem, Benchmarks & Community Standard
+
+**Objective**: Elevate `calabio` into a trusted, citable, community-maintained open-source scientific package.
+
+### 8.1 Tiered CI/CD & Public Benchmark Suite
+- **GitHub Actions CI**:
+  - *Every PR (CPU, $< 2$ min)*: lint (`ruff`), static typing (`mypy`/`pyright`), Tier-0 math/unit QA suite (`pytest -m "not slow and not gpu"`).
+  - *Nightly / Release (GPU runner)*: Tier-1 full physics & figure regression suite (Quintic, Tetraquadric, Schoen, Tian-Yau, KS toric CYs), publishing automated benchmark regression dashboards ($\sigma$, $\mathcal{R}$, $\chi_{\text{GB}}$, KK eigenvalues, HYM residuals, Yukawa singular values, wall-clock runtime, VRAM usage).
+- **Cross-Toolkit Interoperability & Benchmark Comparison**:
+  - Add benchmark comparison scripts validating `calabio` head-to-head against `cymetric`, `cyjax`, and exact analytical limits ($\mathbb{CP}^3$, $\mathbb{T}^6$, Fermat quintic, standard embedding) on identical point sets.
+
+### 8.2 Documentation, Tutorials & Model Zoo
+- **Comprehensive Documentation Site** (MkDocs Material or Sphinx):
+  - Explicit **Conventions Reference** (factors of $2$, $\pi$, $i$, $\mathrm{Vol}(X)$ normalization, sign of $\Delta$, sign of $F$, index conventions for $G_{I\bar J}$ and $Y_{IJK}$ — the #1 source of bugs in string phenomenology!).
+  - End-to-end **GPU Jupyter Tutorials** (executable on Google Colab / local RTX GPUs):
+    1. *Quickstart*: Ricci-flat metric & KK spectrum on the Fermat Quintic in 3 minutes.
+    2. *Multi-modulus CICY*: Tetraquadric slope-zero curve, HYM metrics, and physical Yukawas.
+    3. *Toric Hypersurface*: From Kreuzer-Skarke polytope (`CYTools`) to Ricci-flat metric & KK spectrum.
+    4. *Non-Abelian Bundle*: $SU(3)$ monad HYM connection and $\mathbf{27}^3$ physical Yukawa couplings.
+    5. *Moduli Scan*: Amortized metric learning and flavor hierarchies across moduli space.
+- **Open Pre-Trained Model Zoo & Paper**:
+  - Publish versioned pre-trained Ricci-flat metric & HYM checkpoints (Zenodo / Hugging Face) with exact provenance manifests.
+  - Prepare a **JOSS (Journal of Open Source Software)** / arXiv release paper documenting the architecture, mathematical formulations, accuracy benchmarks, and reproducible figure pipeline.
+
+---
+
+## Cross-Cutting Engineering & Scientific Risk Register
+
+These are the subtle failure modes most likely to arise on the path from v0.1 to v1.0, along with the mandatory guardrails to bake into `calabio`:
+
+| Risk / Failure Mode | Symptom | Mandatory Guardrail in `calabio` |
+| :--- | :--- | :--- |
+| **Non-Kähler drift in direct neural metrics** | Low $\sigma$ but unphysical KK spectra or negative eigenvalues | Default to exact-Kähler-class `PhiNetworkMetric`; always run independent $\|d\omega\|$ and $\mathcal{R}$-measure checks |
+| **Loss of precision in `float32`** | Cholesky failures, noisy $\partial\bar\partial\phi$, drifted $\Omega$ phase | Enforce `float64`/`complex128` for geometry, residue, Gram matrices, and Stage-2 L-BFGS polishing |
+| **Weight variance collapse (low ESS)** | Noisy integrals & biased MC volumes near cone walls/conifolds | Always log ESS (`ess < 0.1` triggers warning); add adaptive importance sampling in Phase 2.4 |
+| **Cohomology collapse in harmonic solvers** | Neural solver pushes $\nu \to 0$ instead of harmonic rep | Always parameterize $\nu = \nu_0 + \bar\partial_V s$ (strictly inside $[\nu_0]$) and verify $\lambda_{\text{harm}} \approx \lambda_{\text{amb}}$ |
+| **Hidden convention factor errors ($2$, $\pi$, $i$)** | Eigenvalues or Yukawas off by constant factors | Maintain exact analytical benchmarks ($\mathbb{CP}^3$, $\mathbb{T}^6$, Weyl's law, $V = TX$, algebraic $\lambda_{IJK}$) in Tier-0 QA |
+| **Overfitting to fixed training points** | $\sigma_{\text{train}} \ll \sigma_{\text{test}}$; noisy higher derivatives | Always report metrics, $\mathcal{R}$, and physics observables on independent held-out integration point sets |
+
+---
+
+## Recommended Immediate Next Steps (Sprint 1 $\to$ Sprint 3)
+
+To maintain strong, verified momentum right after v0.1.0:
+
+1. **Sprint 1 (Phase 1 Core)**: Add GPU device support (`cuda`/`cpu`) to `calabio.metrics`, `calabio.bases.tensor`, and `calabio.operators.laplacian` with closed-form batched $3\times 3$ Hermitian ops, and benchmark the tetraquadric fit on your RTX 5070.
+2. **Sprint 2 (Phase 3.1 + 3.3)**: Implement `PhiNetworkMetric` ($K = K_{\text{FS}} + \phi_\theta$) and the independent Ricci-tensor $\mathcal{R}$-measure diagnostic; validate on the Fermat Quintic ($\sigma < 10^{-3}$) and Tetraquadric ($\sigma < 10^{-2}$).
+3. **Sprint 3 (Phase 2.1 + 2.3)**: Build the general CICY sampler (homotopy/multi-start solver for arbitrary configuration matrices) and the optional `CYTools` toric hypersurface adapter, adding both to the automated pytest QA suite.
