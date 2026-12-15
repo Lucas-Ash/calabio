@@ -389,7 +389,7 @@ $$\nu_{\text{harm}} = \nu_0 + \bar\partial_V s, \qquad s = \arg\min_{s \in \Gamm
   - a nightly GPU workflow (needs a self-hosted runner labelled `gpu`);
   - Pages docs deployment;
   - tagged release to PyPI and GitHub.
-  - *None of the workflows have run on GitHub yet.*
+  - The CI workflow has passed on GitHub: all 7 jobs green, with Tier-0 tests taking 1.5–2 min per Python version and the quick benchmarks about 1.5 min. *The nightly GPU, Pages and release workflows have not run yet.*
 - [x] **Docs site** (MkDocs Material + mkdocstrings) with the full **Conventions Reference**, quickstart, architecture, testing tiers, interop, model zoo, benchmark suite, **community benchmark protocol**, API reference and reports.
 - [x] **Five tutorials** with Colab badges. All execute in fast CPU mode (`tests/test_tutorials.py`). *Full-size GPU runs are not yet verified.* Tutorial 5 reproduces the KK decay rate λ = 1/√6 in the overall-volume direction (0.408252 vs 0.408248).
 - [x] **Model zoo.**
