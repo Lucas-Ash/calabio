@@ -20,7 +20,6 @@ from calabio.geometry import (
 from calabio.metrics import (
     TETRAQUADRIC_BUNDLES,
     AmortizedMetricDataset,
-    ConditionalPhiNetworkMetric,
     adapt_to_moduli,
     amortized_diagnostics,
     continuation_scan,
@@ -67,7 +66,7 @@ from calabio.pipelines.moduli_scan import run_moduli_scan
 from calabio.plotting import plot_qa_phase7_amortized_moduli, plot_qa_phase7_pheno_scan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-QA_FIG_DIR = REPO_ROOT / "figures" / "qa"
+from _qa_paths import QA_DATA_DIR, QA_FIG_DIR  # noqa: E402
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 TAU_SWAP = (3, 2, 1, 0)  # (P1_0 <-> P1_3)(P1_1 <-> P1_2)
 AMORTIZED_EPOCHS = 200  # AdamW epochs (x 7 steps x 4 tasks) for the shared QA-19/20 model on GPU
@@ -306,6 +305,7 @@ def test_crn_point_transport_and_ess_resampling_toward_lcs():
     assert recs[-1]["effective_points"] > 0.5 * recs[0]["effective_points"]
 
 
+@pytest.mark.slow
 def test_lcs_asymptotics_of_dwork_quintic_with_zeta3_correction():
     """|5 psi|^2 Vol_Omega -> C[(20/3) y^3 + 200 zeta(3)/(4 pi^3)] at large complex structure."""
     res = dwork_lcs_asymptotics([3.0, 5.0, 8.0, 12.0, 20.0, 30.0, 50.0], n_samples=8000, seed=0)
@@ -347,6 +347,7 @@ def test_conditional_metric_exact_kahler_class_and_scale_covariance():
         assert d["volume_mc"] == pytest.approx(d["volume_exact"], rel=0.06)
 
 
+@pytest.mark.slow
 def test_interpolated_algebraic_reference_is_exact_class_and_c2_smooth():
     # C^2 partition of unity: weights >= 0, sum to 1, exact at the knots
     knots = np.array([-1.0, 0.0, 0.5, 2.0])
@@ -397,6 +398,7 @@ def test_interpolated_algebraic_reference_is_exact_class_and_c2_smooth():
     assert float((g1 - g2).abs().max()) == 0.0
 
 
+@pytest.mark.gpu
 def test_amortized_line_bundle_hym_zero_shot_with_exact_gauge():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     cy = symmetric_tetraquadric(3)
@@ -510,6 +512,7 @@ def amortized_tq():
     return dict(cy=cy, fam=fam, model=model, train=train, test=test, hist=hist, dev=dev, te_pts=te_pts)
 
 
+@pytest.mark.gpu
 def test_qa_visual_19_phase7_amortized_slope_zero_metric(amortized_tq):
     """Amortized g(z; tau): zero-shot at unseen tau, 10-step L-BFGS adaptation, continuation, locus (QA-19)."""
     A = amortized_tq
@@ -596,6 +599,7 @@ def test_qa_visual_19_phase7_amortized_slope_zero_metric(amortized_tq):
     )
 
 
+@pytest.mark.gpu
 def test_qa_visual_20_phase7_moduli_scan_pheno_and_export(amortized_tq):
     """Smooth M_KK(tau) & sigma_i(Y(tau)) bands, tau <-> 1/tau symmetry, LCS, flavor & GUT export (QA-20)."""
     A = amortized_tq
@@ -676,7 +680,7 @@ def test_qa_visual_20_phase7_moduli_scan_pheno_and_export(amortized_tq):
                       metric="amortized ConditionalPhiNetworkMetric (zero-shot)",
                       convention="M_c = Vol^{-1/6} := M_GUT; toy Higgs directions v_u, v_d"),
     )
-    out_dir = REPO_ROOT / "data" / "benchmarks" / "phase7"
+    out_dir = QA_DATA_DIR / "phase7"
     j = bc.to_json(out_dir / "gut_boundary_conditions_tau1.json")
     s = bc.to_slha(out_dir / "gut_boundary_conditions_tau1.slha")
     rt = read_slha(s)
@@ -696,6 +700,7 @@ def test_qa_visual_20_phase7_moduli_scan_pheno_and_export(amortized_tq):
     print("[QA-20] sigma_1(Y)", np.round(Y[:, 0], 4).tolist(), "+-", np.round(Ye[:, 0], 4).tolist())
 
 
+@pytest.mark.gpu
 def test_amortized_metric_on_2d_kahler_x_complex_structure_slice():
     """2D (tau, psi) slice: slope-zero Kahler modulus x linear complex-structure deformation of the tetraquadric.
 

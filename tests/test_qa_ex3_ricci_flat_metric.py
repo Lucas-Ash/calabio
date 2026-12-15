@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from calabio.geometry import make_points, pullback
+from calabio.geometry import make_points
 from calabio.metrics import (
     Ansatz,
     MetricDataset,
@@ -38,6 +38,7 @@ def test_ansatz_preserves_kahler_class_and_torch_default_dtype_untouched(
             assert reconstructed == pytest.approx(t[f], rel=1e-12)
 
 
+@pytest.mark.slow
 def test_tetraquadric_ricci_flat_optimization_and_export(tq_cy):
     rng = np.random.default_rng(0)
     train_pts = make_points(tq_cy, "tetraquadric", 1500, rng)

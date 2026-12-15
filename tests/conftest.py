@@ -1,7 +1,17 @@
-"""Shared pytest fixtures for the calabio QA suite."""
+"""Shared pytest fixtures and tier markers for the calabio QA suite.
+
+Test tiers (see ``docs/testing.md``):
+
+* unmarked: Tier 0, CPU, runs on every pull request (``pytest -m "not slow and not gpu"``);
+* ``slow``: correct on CPU but too long for the per-PR budget (nightly);
+* ``gpu``: accuracy thresholds calibrated for the CUDA training budgets in each test (nightly GPU).
+  These are skipped when no CUDA device is present, because the reduced CPU budgets cannot meet
+  the GPU thresholds; set ``CALABIO_RUN_GPU_TESTS_ON_CPU=1`` to run them anyway.
+"""
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +23,17 @@ from calabio.geometry import make_points, schoen, tetraquadric, tian_yau
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DIR = REPO_ROOT / "data" / "reference_results"
+
+
+def pytest_collection_modifyitems(config, items):
+    import torch
+
+    if torch.cuda.is_available() or os.environ.get("CALABIO_RUN_GPU_TESTS_ON_CPU") == "1":
+        return
+    skip = pytest.mark.skip(reason="GPU-calibrated accuracy thresholds; no CUDA device (set CALABIO_RUN_GPU_TESTS_ON_CPU=1)")
+    for item in items:
+        if "gpu" in item.keywords:
+            item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")

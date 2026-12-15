@@ -32,3 +32,12 @@ Thumbs.db
 # Reference literature PDFs (kept local, never committed)
 *.pdf
 
+
+# Docs / benchmark / zoo build outputs
+site/
+benchmark-dashboard/
+dashboard/
+bench_*.json
+bench_*.md
+zoo_build/
+.ipynb_checkpoints/

@@ -11,6 +11,7 @@ from .catalog import (
     cicy_p6_223,
     cicy_p7_2222,
     fermat_quintic,
+    p5_33_mirror,
     permute_factor_points,
     quintic,
     symmetric_tetraquadric,
@@ -69,6 +70,7 @@ from .toric import (
 __all__ = [
     "CICY",
     "CICY_CATALOG",
+    "p5_33_mirror",
     "DiscreteSymmetry",
     "EquivariantBasis",
     "ProjectiveSpace3",

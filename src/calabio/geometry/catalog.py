@@ -120,6 +120,32 @@ def permute_factor_points(cy: CICY, pts: dict, perm: Sequence[int]) -> dict:
     return out
 
 
+def p5_33_mirror(psi: float | complex = 0.05) -> CICY:
+    """Two-parameter-free mirror family ``P^5[3,3]`` used by cymyc (Berglund et al. 2024, Eq. 4.1).
+
+    ``sum_{a=0}^2 Z_a^3 - 3 psi Z_3 Z_4 Z_5 = 0`` and ``sum_{a=3}^5 Z_a^3 - 3 psi Z_0 Z_1 Z_2 = 0``
+    (``K=2, h^{1,1}=1, chi=-144``).
+    """
+    import numpy as np
+
+    from .monomials import multidegree_monomials
+
+    E = multidegree_monomials([5], [3])
+    c1 = np.zeros(len(E), dtype=complex)
+    c2 = np.zeros(len(E), dtype=complex)
+    for idx, row in enumerate(E):
+        if row.max() == 3:
+            if int(np.argmax(row)) < 3:
+                c1[idx] = 1.0
+            else:
+                c2[idx] = 1.0
+        elif tuple(row) == (0, 0, 0, 1, 1, 1):
+            c1[idx] = -3.0 * psi
+        elif tuple(row) == (1, 1, 1, 0, 0, 0):
+            c2[idx] = -3.0 * psi
+    return CICY(f"P5[3,3](psi={psi})", [5], [[3], [3]], [c1, c2])
+
+
 CICY_CATALOG: dict[str, Callable[..., CICY]] = {
     "quintic": quintic,
     "fermat_quintic": fermat_quintic,

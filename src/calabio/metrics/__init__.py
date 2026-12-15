@@ -70,6 +70,7 @@ from .neural import (
     SpectralFeatureMap,
     local_wirtinger_hessian,
 )
+from .optimal_algebraic import algebraic_metric_fn, fit_optimal_algebraic_metric
 from .optimizer import diagnostics, export_metric, optimize
 from .trainer import (
     NeuralMetricDataset,
@@ -129,6 +130,8 @@ __all__ = [
     "SpectralFeatureMap",
     "TETRAQUADRIC_BUNDLES",
     "alg_G",
+    "algebraic_metric_fn",
+    "fit_optimal_algebraic_metric",
     "alg_G_factor",
     "diagnostics",
     "donaldson_init_model",

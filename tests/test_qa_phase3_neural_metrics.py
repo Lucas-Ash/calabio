@@ -42,7 +42,7 @@ from calabio.plotting import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-QA_FIG_DIR = REPO_ROOT / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR  # noqa: E402
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -132,6 +132,7 @@ def test_donaldson_t_operator_warmstart_improves_tetraquadric(tq_cy, tq_qa_point
     assert sig_bal < sig_id
 
 
+@pytest.mark.gpu
 def test_qa_visual_08_phase3_quintic_phi_network_and_ricci():
     """Train PhiNetworkMetric on Fermat Quintic, verify sigma < 1.5e-2, Ricci drop, Kahlerity & chi_GB, emit QA-08."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -184,6 +185,7 @@ def test_qa_visual_08_phase3_quintic_phi_network_and_ricci():
     _assert_valid_png(out)
 
 
+@pytest.mark.gpu
 def test_qa_visual_09_phase3_metric_zoo_toric_and_kahler(tq_cy):
     """Compare Algebraic, PhiNet, Hybrid, Direct on Tetraquadric & Toric P11222[8]; verify Kahler closure vs drift (QA-09)."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"

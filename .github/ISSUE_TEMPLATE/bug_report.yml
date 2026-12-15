@@ -1,0 +1,27 @@
+name: Bug report
+description: Something is wrong, crashes, or disagrees with the documented conventions.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the full traceback or the wrong number together with the expected one.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproducer
+      description: A short script with fixed seeds.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Output of `python -c "import calabio, json; print(json.dumps(calabio.collect_provenance(), indent=1))"`
+      render: json
+    validations:
+      required: true

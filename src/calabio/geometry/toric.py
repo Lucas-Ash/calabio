@@ -21,14 +21,13 @@ Kreuzer-Skarke database):
 from __future__ import annotations
 
 import itertools
-from math import factorial
 from typing import Any, Sequence
 
 import numpy as np
 from scipy.optimize import linprog
 from scipy.spatial import ConvexHull
 
-from .cicy import _perm_sign, pullback
+from .cicy import pullback
 from .monomials import eval_monomials
 
 

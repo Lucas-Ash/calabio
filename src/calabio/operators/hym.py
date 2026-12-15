@@ -75,14 +75,16 @@ def hym_residual_metrics(
 
     Returns
     -------
-    dict with keys:
-      * ``l1_hym``, ``rms_hym`` — raw ``Vol=1`` ``L^1`` and RMS HYM residuals
-      * ``l1_hym_per_rank``, ``rms_hym_per_rank`` — divided by ``sqrt(r)``
-      * ``sigma_hym_curv``, ``tau_hym_curv`` — curvature-norm normalized (dimensionless, scale-invariant,
-        bounded in ``[0, sqrt(3)]``, independent of initial metric ``H_0``)
-      * ``sigma_hym_rel``, ``tau_hym_rel`` — relative elimination ratio vs reference ``H_0``
-        (``1.0`` at init, ``0.0`` at exact HYM)
-      * ``sigma_hym_ref_norm``, ``tau_hym_ref_norm`` — normalized by ``<||Lambda F_0||>``
+    dict
+        Keys:
+
+        * ``l1_hym``, ``rms_hym`` — raw ``Vol=1`` ``L^1`` and RMS HYM residuals
+        * ``l1_hym_per_rank``, ``rms_hym_per_rank`` — divided by ``sqrt(r)``
+        * ``sigma_hym_curv``, ``tau_hym_curv`` — curvature-norm normalized (dimensionless, scale-invariant,
+          bounded in ``[0, sqrt(3)]``, independent of initial metric ``H_0``)
+        * ``sigma_hym_rel``, ``tau_hym_rel`` — relative elimination ratio vs reference ``H_0``
+          (``1.0`` at init, ``0.0`` at exact HYM)
+        * ``sigma_hym_ref_norm``, ``tau_hym_ref_norm`` — normalized by ``<||Lambda F_0||>``
     """
     dev = np.abs(np.asarray(pointwise_dev, dtype=float))
     l1 = float(np.sum(v * dev))

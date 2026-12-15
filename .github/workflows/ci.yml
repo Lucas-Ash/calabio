@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  MPLBACKEND: Agg
+  NO_MKDOCS_2_WARNING: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - name: ruff
+        run: ruff check src tests scripts docs/_hooks.py
+      - name: mypy (typed modules, see [tool.mypy] in pyproject.toml)
+        run: mypy
+
+  tests:
+    name: tests (Tier 0, Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,tutorials]"
+      - name: pytest -m "not slow and not gpu"
+        run: pytest -m "not slow and not gpu" -o addopts="" -q --durations=15 --junitxml=junit.xml
+      - name: Check that committed QA figures were not modified
+        run: git diff --exit-code -- figures data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit-py${{ matrix.python-version }}
+          path: junit.xml
+
+  benchmarks:
+    name: benchmarks (Tier 0, quick)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+      - name: Run Tier-0 benchmarks (fails on any failed check)
+        run: calabio-bench run --tier 0 --quick --device cpu --out bench_tier0_quick.json --markdown bench_tier0_quick.md
+      - name: Compare with the stored baseline (report only)
+        if: always()
+        run: |
+          calabio-bench compare bench_tier0_quick.json data/benchmarks/baselines/tier0_cpu_quick.json --out bench_comparison.json \
+            > bench_comparison.txt || echo "::warning::Benchmark metrics moved against their regression direction; see the job summary."
+          {
+            echo "## Tier-0 benchmarks (quick)"; cat bench_tier0_quick.md
+            echo; echo "## Comparison with data/benchmarks/baselines/tier0_cpu_quick.json"; echo '```'; cat bench_comparison.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmarks-tier0-quick
+          path: bench_*
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[docs]"
+      - name: mkdocs build --strict
+        run: mkdocs build --strict

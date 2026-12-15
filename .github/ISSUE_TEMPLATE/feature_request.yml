@@ -1,0 +1,15 @@
+name: Feature request
+description: Propose a new manifold, bundle, solver, observable or workflow.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like calabio to do?
+    validations:
+      required: true
+  - type: textarea
+    id: refs
+    attributes:
+      label: References
+      description: Papers or codes defining the method or the target values, ideally with an exact check that a test could use.

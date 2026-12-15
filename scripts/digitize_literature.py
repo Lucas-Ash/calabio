@@ -30,7 +30,6 @@ Papers digitized:
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -298,7 +297,7 @@ def digitize_cymetric() -> dict[str, Any]:
         """Match each horizontal white gridline y to the nearest '10^exp' label left of rect."""
         # Collect pairs (y_center, exponent) from spans just left of rect.x0
         exps: list[tuple[float, int]] = []
-        for idx, (txt, bb) in enumerate(text_spans):
+        for _idx, (txt, bb) in enumerate(text_spans):
             if txt == "10" and (rect.x0 - 25 <= bb[0] <= rect.x0) and (rect.y0 - 5 <= bb[1] <= rect.y1 + 5):
                 # Next span(s) near same y are optional minus + exponent digit
                 cy = 0.5 * (bb[1] + bb[3])
@@ -333,7 +332,7 @@ def digitize_cymetric() -> dict[str, Any]:
         return _linear_fit(matched_y, matched_exp)
 
     extracted: dict[str, Any] = {}
-    for s_idx, (sname, rect) in enumerate(zip(names, sub_rects)):
+    for _s_idx, (sname, rect) in enumerate(zip(names, sub_rects)):
         if sname not in ("c_transition_val", "d_dJ_val", "e_sigma_test", "g_R_test"):
             continue
         v_lines, h_lines = _find_seaborn_gridlines(p21, rect)
@@ -581,7 +580,7 @@ def digitize_cymyc() -> dict[str, Any]:
             # Group by cy within 3 pt
             lin_labels.sort(key=lambda x: (x[0], x[1]))
             grouped: list[tuple[float, float]] = []
-            for cy, x0, txt in lin_labels:
+            for cy, _x0, _txt in lin_labels:
                 if grouped and abs(grouped[-1][0] - cy) < 3.0:
                     continue
                 row = [t for c2, _, t in lin_labels if abs(c2 - cy) < 3.0]

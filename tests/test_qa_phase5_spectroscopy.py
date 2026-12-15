@@ -47,7 +47,7 @@ from calabio.plotting import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-QA_FIG_DIR = REPO_ROOT / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR  # noqa: E402
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -143,6 +143,7 @@ def test_hodge01_exact_cp3_strong_form_coclose():
     assert float((ratio - 8.0).abs().max().item()) < 1e-4
 
 
+@pytest.mark.gpu
 def test_qa_visual_13_phase5_lobpcg_weyl_and_quintic_kk():
     """Fermat Quintic CY KK spectrum: S_5 x Z_5^4 multiplets (1, 20, 4), Matrix-Free LOBPCG parity & Weyl (QA-13)."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -227,6 +228,7 @@ def test_qa_visual_13_phase5_lobpcg_weyl_and_quintic_kk():
     _assert_valid_png(out)
 
 
+@pytest.mark.gpu
 def test_qa_visual_14_phase5_hodge_laplacian_t6_and_cp3():
     """Exact (0,q) Hodge Laplacians on T^6 (Betti 1,3,3,1 & Hodge duality) and CP^3 (0,1) SU(4) multiplets (QA-14)."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -264,6 +266,7 @@ def test_qa_visual_14_phase5_hodge_laplacian_t6_and_cp3():
     _assert_valid_png(out)
 
 
+@pytest.mark.gpu
 def test_qa_visual_15_phase5_bundle_dolbeault_kk_tower(tq_cy):
     """Bundle-valued Dolbeault Laplacian 2 Delta_{dbar, L} on Tetraquadric: exact h^1=(2,2,4) & KK gap (QA-15)."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"

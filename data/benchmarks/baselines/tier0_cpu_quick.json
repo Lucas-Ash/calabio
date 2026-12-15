@@ -1,0 +1,994 @@
+{
+  "schema": "calabio.benchmark_results/1.0",
+  "device": "cpu",
+  "quick": true,
+  "seed": 0,
+  "total_wall_time_s": 96.985,
+  "summary": {
+    "pass": 14,
+    "fail": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "provenance": {
+    "schema_version": "1.0",
+    "calabio_version": "0.8.0",
+    "git_commit": "975b3b917e7c7d06bda56d63505addbf3a03e8f3",
+    "timestamp_utc": "2026-12-15T17:51:44.095595+00:00",
+    "python_version": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+    "numpy_version": "2.5.3",
+    "torch_version": "2.15.0+cu132",
+    "torch_cuda_version": "13.2",
+    "cuda_available": false,
+    "cuda_device_name": null,
+    "seed": 0
+  },
+  "results": [
+    {
+      "name": "cp3_scalar_spectrum",
+      "tier": 0,
+      "description": "Scalar Laplacian on CP^3 with Fubini-Study metric: exact 2k(k+3) = 0, 8, 20 with multiplicities 1, 15, 84.",
+      "tags": [
+        "exact",
+        "spectra"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 1.683,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "n_points": 12000,
+        "lambda_0": -6.849006893690592e-15,
+        "mult_8": 15,
+        "mult_20": 84,
+        "mean_8": 7.9584941266715195,
+        "mean_20": 20.180809983806178,
+        "err_8": 0.04150587332848055,
+        "err_20": 0.18080998380617785
+      },
+      "checks": [
+        {
+          "metric": "lambda_0",
+          "kind": "abs",
+          "target": 0.0,
+          "tol": 1e-08,
+          "source": "exact (analytic)",
+          "value": -6.849006893690592e-15,
+          "passed": true,
+          "deviation": 6.849006893690592e-15,
+          "bound": 1e-08
+        },
+        {
+          "metric": "mult_8",
+          "kind": "eq",
+          "target": 15,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 15.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "mult_20",
+          "kind": "eq",
+          "target": 84,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 84.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "mean_8",
+          "kind": "abs",
+          "target": 8.0,
+          "tol": 0.15,
+          "source": "exact (analytic)",
+          "value": 7.9584941266715195,
+          "passed": true,
+          "deviation": 0.04150587332848055,
+          "bound": 0.15
+        },
+        {
+          "metric": "mean_20",
+          "kind": "abs",
+          "target": 20.0,
+          "tol": 0.35,
+          "source": "exact (analytic)",
+          "value": 20.180809983806178,
+          "passed": true,
+          "deviation": 0.18080998380617785,
+          "bound": 0.35
+        }
+      ],
+      "regression": {
+        "err_8": [
+          "lower",
+          0.5
+        ],
+        "err_20": [
+          "lower",
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "t6_hodge_spectrum",
+      "tier": 0,
+      "description": "(0,q)-form Hodge Laplacians on the flat unit-volume T^6: Betti numbers (1,3,3,1), shell 4 pi^2 with multiplicities (12,36,36,12), Hodge duality.",
+      "tags": [
+        "exact",
+        "spectra",
+        "forms"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.151,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "b00": 1,
+        "b01": 3,
+        "b02": 3,
+        "b03": 1,
+        "shell_mult_q0": 12,
+        "shell_mult_q1": 36,
+        "shell_mult_q2": 36,
+        "shell_mult_q3": 12,
+        "hodge_duality_defect": 1.4210854715202004e-14
+      },
+      "checks": [
+        {
+          "metric": "b01",
+          "kind": "eq",
+          "target": 3,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 3.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "b02",
+          "kind": "eq",
+          "target": 3,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 3.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "shell_mult_q0",
+          "kind": "eq",
+          "target": 12,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 12.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "shell_mult_q1",
+          "kind": "eq",
+          "target": 36,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 36.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "shell_mult_q2",
+          "kind": "eq",
+          "target": 36,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 36.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "shell_mult_q3",
+          "kind": "eq",
+          "target": 12,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 12.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "hodge_duality_defect",
+          "kind": "le",
+          "target": 1e-10,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 1.4210854715202004e-14,
+          "passed": true,
+          "deviation": 9.99857891452848e-11,
+          "bound": null
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "cp3_lobpcg_dense_parity",
+      "tier": 0,
+      "description": "Matrix-free LOBPCG vs dense generalized eigh for the CP^3 scalar Laplacian (lowest 20 modes).",
+      "tags": [
+        "exact",
+        "spectra",
+        "solvers"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.622,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "converged": 1,
+        "max_abs_diff": 3.339550858072471e-13
+      },
+      "checks": [
+        {
+          "metric": "max_abs_diff",
+          "kind": "le",
+          "target": 1e-08,
+          "tol": 0.0,
+          "source": "dense eigh",
+          "value": 3.339550858072471e-13,
+          "passed": true,
+          "deviation": 9.999666044914193e-09,
+          "bound": null
+        },
+        {
+          "metric": "converged",
+          "kind": "eq",
+          "target": 1,
+          "tol": 0.0,
+          "source": "",
+          "value": 1.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        }
+      ],
+      "regression": {
+        "max_abs_diff": [
+          "lower",
+          100.0
+        ]
+      }
+    },
+    {
+      "name": "weyl_law_cp3",
+      "tier": 0,
+      "description": "Leading 6D Weyl law N(L) = L^3 / (384 pi^3) (Vol = 1) against the exact CP^3 counting function at level k = 60.",
+      "tags": [
+        "exact",
+        "spectra"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.0,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "n_exact": 1576963521.0,
+        "n_weyl": 1500281999.9999993,
+        "ratio": 0.9513739411350652
+      },
+      "checks": [
+        {
+          "metric": "ratio",
+          "kind": "abs",
+          "target": 1.0,
+          "tol": 0.05,
+          "source": "exact (analytic)",
+          "value": 0.9513739411350652,
+          "passed": true,
+          "deviation": 0.04862605886493476,
+          "bound": 0.05
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "cp3_curvature_and_euler",
+      "tier": 0,
+      "description": "verify_metric on Fubini-Study CP^3: Ricci scalar 12, Chern-Gauss-Bonnet chi = 4, Kahler torsion and patch errors.",
+      "tags": [
+        "exact",
+        "curvature"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.021,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "ricci_scalar_mean": 11.999999995604966,
+        "chi_gb": 3.9999997643803473,
+        "kahler_error": 8.826201889996604e-09,
+        "patch_error": 1.4791838038594173e-10
+      },
+      "checks": [
+        {
+          "metric": "ricci_scalar_mean",
+          "kind": "rel",
+          "target": 12.0,
+          "tol": 1e-05,
+          "source": "exact (analytic)",
+          "value": 11.999999995604966,
+          "passed": true,
+          "deviation": 4.395033670334669e-09,
+          "bound": 0.00012000000000000002
+        },
+        {
+          "metric": "chi_gb",
+          "kind": "rel",
+          "target": 4.0,
+          "tol": 1e-05,
+          "source": "exact (analytic)",
+          "value": 3.9999997643803473,
+          "passed": true,
+          "deviation": 2.3561965267759888e-07,
+          "bound": 4e-05
+        },
+        {
+          "metric": "kahler_error",
+          "kind": "le",
+          "target": 1e-06,
+          "tol": 0.0,
+          "source": "",
+          "value": 8.826201889996604e-09,
+          "passed": true,
+          "deviation": 9.911737981100033e-07,
+          "bound": null
+        },
+        {
+          "metric": "patch_error",
+          "kind": "le",
+          "target": 1e-08,
+          "tol": 0.0,
+          "source": "",
+          "value": 1.4791838038594173e-10,
+          "passed": true,
+          "deviation": 9.852081619614058e-09,
+          "bound": null
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "cicy_topology_catalog",
+      "tier": 0,
+      "description": "Euler characteristics of 12 catalog CICYs (K = 1..4, h11 = 1..5) from Chern classes vs the CICY list.",
+      "tags": [
+        "exact",
+        "topology"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.019,
+      "peak_cpu_rss_mb": 860.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "chi_quintic": -200,
+        "chi_p5_24": -176,
+        "chi_p5_33": -144,
+        "chi_p6_223": -144,
+        "chi_p7_2222": -128,
+        "chi_bicubic": -162,
+        "chi_p1_p3_24": -168,
+        "chi_p1_p1_p2": -144,
+        "chi_tetraquadric": -128,
+        "chi_schoen": 0,
+        "chi_tian_yau": -18,
+        "chi_five_p1": -80
+      },
+      "checks": [
+        {
+          "metric": "chi_quintic",
+          "kind": "eq",
+          "target": -200,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -200.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p5_24",
+          "kind": "eq",
+          "target": -176,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -176.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p5_33",
+          "kind": "eq",
+          "target": -144,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -144.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p6_223",
+          "kind": "eq",
+          "target": -144,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -144.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p7_2222",
+          "kind": "eq",
+          "target": -128,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -128.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_bicubic",
+          "kind": "eq",
+          "target": -162,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -162.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p1_p3_24",
+          "kind": "eq",
+          "target": -168,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -168.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_p1_p1_p2",
+          "kind": "eq",
+          "target": -144,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -144.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_tetraquadric",
+          "kind": "eq",
+          "target": -128,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -128.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_schoen",
+          "kind": "eq",
+          "target": 0,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_tian_yau",
+          "kind": "eq",
+          "target": -18,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -18.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "chi_five_p1",
+          "kind": "eq",
+          "target": -80,
+          "tol": 0.0,
+          "source": "CICY list (Candelas et al. 1988)",
+          "value": -80.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "cicy_mc_volumes",
+      "tier": 0,
+      "description": "Unbiased |Omega|^2 Monte Carlo volumes vs exact intersection numbers kappa(t) (quintic, bicubic, tetraquadric, Schoen).",
+      "tags": [
+        "exact",
+        "sampling"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 23.783,
+      "peak_cpu_rss_mb": 1016.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "vol_ratio_quintic": 1.0,
+        "vol_ratio_err_quintic": 1.0548401102104416e-17,
+        "ess_quintic": 0.6957052991875119,
+        "vol_ratio_bicubic": 1.0,
+        "vol_ratio_err_bicubic": 9.217087743714448e-18,
+        "ess_bicubic": 0.734264030527554,
+        "vol_ratio_tetraquadric": 1.0,
+        "vol_ratio_err_tetraquadric": 3.7350946431235385e-18,
+        "ess_tetraquadric": 0.7826233892974686,
+        "vol_ratio_schoen": 1.0013250377688743,
+        "vol_ratio_err_schoen": 0.0016849002287731684,
+        "ess_schoen": 0.5516167753354605
+      },
+      "checks": [
+        {
+          "metric": "vol_ratio_quintic",
+          "kind": "sigma",
+          "target": 1.0,
+          "tol": 4.0,
+          "source": "exact (analytic)",
+          "value": 1.0,
+          "n_sigma": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.02
+        },
+        {
+          "metric": "vol_ratio_bicubic",
+          "kind": "sigma",
+          "target": 1.0,
+          "tol": 4.0,
+          "source": "exact (analytic)",
+          "value": 1.0,
+          "n_sigma": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.02
+        },
+        {
+          "metric": "vol_ratio_tetraquadric",
+          "kind": "sigma",
+          "target": 1.0,
+          "tol": 4.0,
+          "source": "exact (analytic)",
+          "value": 1.0,
+          "n_sigma": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.02
+        },
+        {
+          "metric": "vol_ratio_schoen",
+          "kind": "sigma",
+          "target": 1.0,
+          "tol": 4.0,
+          "source": "exact (analytic)",
+          "value": 1.0013250377688743,
+          "n_sigma": 0.2511321470172833,
+          "passed": true,
+          "deviation": 0.001325037768874271,
+          "bound": 0.021105028322528214
+        }
+      ],
+      "regression": {
+        "vol_ratio_err_quintic": [
+          "lower",
+          1.0
+        ],
+        "vol_ratio_err_bicubic": [
+          "lower",
+          1.0
+        ],
+        "vol_ratio_err_tetraquadric": [
+          "lower",
+          1.0
+        ],
+        "vol_ratio_err_schoen": [
+          "lower",
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "toric_p11222_topology_and_volume",
+      "tier": 0,
+      "description": "Resolved toric P_11222[8] (h11 = 2): chi = -168, kappa(1, 1) = 20 and the unbiased GLSM Monte Carlo volume.",
+      "tags": [
+        "exact",
+        "toric"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 6.129,
+      "peak_cpu_rss_mb": 1384.9,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "chi": -168,
+        "kappa_11": 20.0,
+        "vol_ratio": 0.9948597806370726
+      },
+      "checks": [
+        {
+          "metric": "chi",
+          "kind": "eq",
+          "target": -168,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": -168.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "kappa_11",
+          "kind": "abs",
+          "target": 20.0,
+          "tol": 1e-09,
+          "source": "exact (analytic)",
+          "value": 20.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 1e-09
+        },
+        {
+          "metric": "vol_ratio",
+          "kind": "abs",
+          "target": 1.0,
+          "tol": 0.05,
+          "source": "exact (analytic)",
+          "value": 0.9948597806370726,
+          "passed": true,
+          "deviation": 0.005140219362927412,
+          "bound": 0.05
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "fermat_quintic_fs_sigma",
+      "tier": 0,
+      "description": "Fubini-Study sigma and log10 E on the Fermat quintic vs Headrick-Nassar's k = 1 values.",
+      "tags": [
+        "literature",
+        "metrics"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 3.501,
+      "peak_cpu_rss_mb": 1546.4,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "sigma": 0.37307911656641024,
+        "sigma_err": 0.00141936307836181,
+        "E": 0.2686870468767286,
+        "E_err": 0.002199946752561341,
+        "log10_E": -0.5707532699477658,
+        "n_points": 20000
+      },
+      "checks": [
+        {
+          "metric": "sigma",
+          "kind": "sigma",
+          "target": 0.37445,
+          "tol": 4.0,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 8",
+          "value": 0.37307911656641024,
+          "n_sigma": 0.9658440849201184,
+          "passed": true,
+          "deviation": 0.0013708834335897646,
+          "bound": 0.00567745231344724
+        },
+        {
+          "metric": "log10_E",
+          "kind": "abs",
+          "target": -0.5701,
+          "tol": 0.03,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 7",
+          "value": -0.5707532699477658,
+          "passed": true,
+          "deviation": 0.0006532699477657111,
+          "bound": 0.03
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "dwork_fs_energy_sweep",
+      "tier": 0,
+      "description": "Fubini-Study log10 E along the Dwork family psi = 0.4, 0.8, 1.2 vs Headrick-Nassar Fig. 7.",
+      "tags": [
+        "literature",
+        "metrics",
+        "moduli"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 7.97,
+      "peak_cpu_rss_mb": 1546.4,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "log10_E_psi0.4": -0.5847359565192066,
+        "sigma_psi0.4": 0.3663989241576748,
+        "log10_E_psi0.8": -0.6431273302251893,
+        "sigma_psi0.8": 0.3464415398297626,
+        "log10_E_psi1.2": -0.7492789109807525,
+        "sigma_psi1.2": 0.3085089161833933
+      },
+      "checks": [
+        {
+          "metric": "log10_E_psi0.4",
+          "kind": "abs",
+          "target": -0.5937,
+          "tol": 0.04,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 7",
+          "value": -0.5847359565192066,
+          "passed": true,
+          "deviation": 0.008964043480793382,
+          "bound": 0.04
+        },
+        {
+          "metric": "log10_E_psi0.8",
+          "kind": "abs",
+          "target": -0.6452,
+          "tol": 0.04,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 7",
+          "value": -0.6431273302251893,
+          "passed": true,
+          "deviation": 0.002072669774810687,
+          "bound": 0.04
+        },
+        {
+          "metric": "log10_E_psi1.2",
+          "kind": "abs",
+          "target": -0.7862,
+          "tol": 0.04,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 7",
+          "value": -0.7492789109807525,
+          "passed": true,
+          "deviation": 0.03692108901924751,
+          "bound": 0.04
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "fermat_quintic_optimal_algebraic_k2",
+      "tier": 0,
+      "description": "Headrick-Nassar optimal degree-2 algebraic metric on the Fermat quintic (no symmetry reduction) vs published sigma = 0.0543.",
+      "tags": [
+        "literature",
+        "metrics"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 3.131,
+      "peak_cpu_rss_mb": 1546.4,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "sigma_test": 0.053987134536446976,
+        "sigma_train": 0.05167472041341873,
+        "log10_E_test": -2.334766854234741,
+        "sigma_donaldson_test": 0.2815675305050681,
+        "n_train": 4000,
+        "n_test": 5000
+      },
+      "checks": [
+        {
+          "metric": "sigma_test",
+          "kind": "rel",
+          "target": 0.054341,
+          "tol": 0.08,
+          "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 8",
+          "value": 0.053987134536446976,
+          "passed": true,
+          "deviation": 0.0003538654635530242,
+          "bound": 0.00434728
+        },
+        {
+          "metric": "sigma_donaldson_test",
+          "kind": "ge",
+          "target": 0.054341,
+          "tol": 0.0,
+          "source": "balanced metric is not energy-optimal",
+          "value": 0.2815675305050681,
+          "passed": true,
+          "deviation": 0.2272265305050681,
+          "bound": null
+        }
+      ],
+      "regression": {
+        "sigma_test": [
+          "lower",
+          0.05
+        ]
+      }
+    },
+    {
+      "name": "kahler_moduli_metric_one_modulus",
+      "tier": 0,
+      "description": "Special-geometry Kahler moduli metric: G = 3 / (4 t^2) for h11 = 1 and exact scaling G(l t) = G(t) / l^2 on the tetraquadric.",
+      "tags": [
+        "exact",
+        "moduli"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.017,
+      "peak_cpu_rss_mb": 1546.4,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "quintic_G": 0.2595155709342561,
+        "quintic_rel_err": 0.0,
+        "tq_scaling_rel_err": 1.937073565187742e-16
+      },
+      "checks": [
+        {
+          "metric": "quintic_rel_err",
+          "kind": "le",
+          "target": 1e-12,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 0.0,
+          "passed": true,
+          "deviation": 1e-12,
+          "bound": null
+        },
+        {
+          "metric": "tq_scaling_rel_err",
+          "kind": "le",
+          "target": 1e-12,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 1.937073565187742e-16,
+          "passed": true,
+          "deviation": 9.998062926434812e-13,
+          "bound": null
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "dwork_lcs_zeta3_correction",
+      "tier": 0,
+      "description": "Dwork quintic LCS asymptotics of int |Omega|^2: the alpha'^3 zeta(3) chi term is resolved (full model fits, pure y^3 rejected).",
+      "tags": [
+        "literature",
+        "moduli"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 49.941,
+      "peak_cpu_rss_mb": 1688.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "chi2_full": 4.230608742039033,
+        "chi2_pure_cubic": 263.68470218895584,
+        "dof": 6,
+        "chi2_full_per_dof": 0.7051014570065055,
+        "chi2_pure_per_dof": 43.947450364825976,
+        "min_ess": 0.5724665299955993
+      },
+      "checks": [
+        {
+          "metric": "chi2_full_per_dof",
+          "kind": "le",
+          "target": 3.0,
+          "tol": 0.0,
+          "source": "special geometry (Candelas et al. 1991)",
+          "value": 0.7051014570065055,
+          "passed": true,
+          "deviation": 2.2948985429934945,
+          "bound": null
+        },
+        {
+          "metric": "chi2_pure_per_dof",
+          "kind": "ge",
+          "target": 10.0,
+          "tol": 0.0,
+          "source": "pure y^3 must be excluded",
+          "value": 43.947450364825976,
+          "passed": true,
+          "deviation": 33.947450364825976,
+          "bound": null
+        }
+      ],
+      "regression": {}
+    },
+    {
+      "name": "pdg_mixing_conventions",
+      "tier": 0,
+      "description": "CKM/PMNS extraction: PDG angles, delta and Jarlskog J recovered under random field rephasings (100 trials).",
+      "tags": [
+        "exact",
+        "pheno"
+      ],
+      "quick": true,
+      "status": "pass",
+      "wall_time_s": 0.005,
+      "peak_cpu_rss_mb": 1688.1,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "max_angle_err": 4.418687638008123e-14,
+        "max_delta_err": 1.5498713423767185e-13,
+        "max_J_err": 4.163336342344337e-17
+      },
+      "checks": [
+        {
+          "metric": "max_angle_err",
+          "kind": "le",
+          "target": 1e-10,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 4.418687638008123e-14,
+          "passed": true,
+          "deviation": 9.995581312361992e-11,
+          "bound": null
+        },
+        {
+          "metric": "max_delta_err",
+          "kind": "le",
+          "target": 1e-09,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 1.5498713423767185e-13,
+          "passed": true,
+          "deviation": 9.998450128657624e-10,
+          "bound": null
+        },
+        {
+          "metric": "max_J_err",
+          "kind": "le",
+          "target": 1e-13,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 4.163336342344337e-17,
+          "passed": true,
+          "deviation": 9.995836663657656e-14,
+          "bound": null
+        }
+      ],
+      "regression": {}
+    }
+  ]
+}

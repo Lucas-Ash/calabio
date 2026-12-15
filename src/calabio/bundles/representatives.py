@@ -393,7 +393,6 @@ def _monad_cokernel_basis(
     # Even cleaner: use column-pivoted QR or simply keep orthonormal columns in ambient C-monomial space
     # that are linearly independent on X:
     V_C_basis = Vh_c[:rank_C].conj().T  # (n_C_sec, rank_C)
-    A_C_indep = A_C @ V_C_basis  # (n_use * r_C, rank_C), orthogonal columns with norms s_c[:rank_C]!
     A_C_unit = U_c[:, :rank_C]  # (n_use * r_C, rank_C), exact orthonormal columns!
 
     # Now evaluate image f_*(H^0(A, B)) on Zs: (n_use * r_C, n_B_sec)

@@ -18,7 +18,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from calabio.core.linalg3 import cholesky3x3, det3x3_hermitian
+from calabio.core.linalg3 import cholesky3x3
 from calabio.core.monomials_torch import eval_monomials_torch
 from calabio.geometry.cicy import CICY
 from calabio.geometry.toric import ToricCY

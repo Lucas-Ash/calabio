@@ -20,7 +20,7 @@ import torch
 import torch.nn as nn
 
 from calabio.core.device import resolve_device
-from calabio.geometry.cicy import CICY, ProjectiveSpace3, _perm_sign, pullback
+from calabio.geometry.cicy import CICY, ProjectiveSpace3, _perm_sign
 from calabio.geometry.toric import ToricCY
 
 # Precompute S_3 permutations and signs for Chern-Gauss-Bonnet c_3(TX)

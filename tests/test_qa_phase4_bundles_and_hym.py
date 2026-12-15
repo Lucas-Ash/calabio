@@ -13,7 +13,6 @@ from calabio.bundles import (
     ExtensionBundle,
     LineBundleSum,
     MODEL,
-    MonadBundle,
     TangentBundle,
     ambient_zero_modes,
     bicubic_su3_monad,
@@ -57,7 +56,7 @@ from calabio.plotting import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-QA_FIG_DIR = REPO_ROOT / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR  # noqa: E402
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -223,6 +222,7 @@ def test_extension_bundle_griffiths_harris_stability_wall_crossing(tq_cy, tq_qa_
     assert rep["mu1_eff"] + rep["mu2_eff"] == pytest.approx(mu1 + mu2, abs=1e-10)
 
 
+@pytest.mark.gpu
 def test_qa_visual_10_phase4_standard_embedding_tx_hym():
     """Standard Embedding (V = TX, SU(3)) on Fermat Quintic: recover g_CY & emit QA-10."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -311,6 +311,7 @@ def test_qa_visual_10_phase4_standard_embedding_tx_hym():
     _assert_valid_png(out)
 
 
+@pytest.mark.gpu
 def test_qa_visual_11_phase4_hybrid_line_bundle_hym(tq_cy):
     """Hybrid Galerkin J=3 + Neural Strong-Form HYM on Tetraquadric model; verify c1=0 & emit QA-11."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -382,6 +383,7 @@ def test_qa_visual_11_phase4_hybrid_line_bundle_hym(tq_cy):
     _assert_valid_png(out)
 
 
+@pytest.mark.gpu
 def test_qa_visual_12_phase4_monad_su3_hym_and_donaldson():
     """Quintic SU(3) Monad: verify Donaldson k=2,3,4 monotonic ladder & Neural SU(3) HYM (QA-12)."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"

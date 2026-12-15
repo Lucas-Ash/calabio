@@ -51,7 +51,7 @@ Amortization itself is not the problem: at the τ values it never saw, the amort
 
 ## 3. Accuracy across the moduli curve
 
-![Accuracy vs tau and training curves](../figures/benchmarks/phase7_gate_01_accuracy_vs_tau.png)
+![Accuracy vs tau and training curves](../../figures/benchmarks/phase7_gate_01_accuracy_vs_tau.png)
 
 **Panel a** shows, for each of the three amortized benchmarks:
 
@@ -78,7 +78,7 @@ Three things stand out:
 
 ## 4. Single-τ levers
 
-![Single-tau levers and Gauss-Newton](../figures/benchmarks/phase7_gate_02_levers_and_optimizers.png)
+![Single-tau levers and Gauss-Newton](../../figures/benchmarks/phase7_gate_02_levers_and_optimizers.png)
 
 To separate amortization from single-point accuracy, panel a fits one network at τ = 1 alone. All network fits use the same 128×4 square-activation architecture.
 

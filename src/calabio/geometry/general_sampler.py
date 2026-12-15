@@ -228,7 +228,6 @@ def _build_start_solutions(
     """Compute all ``D_e`` exact start solutions of ``G(u) = 0`` on ``prod_r P^{m_r}``."""
     assignments = _enumerate_partition_assignments(q_active, m_active)
     R = len(m_active)
-    dims = [int(m) + 1 for m in m_active]
     sols = []
 
     for assign in assignments:

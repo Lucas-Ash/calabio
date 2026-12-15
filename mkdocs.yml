@@ -1,0 +1,107 @@
+site_name: calabio
+site_description: Numerical Calabi-Yau metrics, HYM connections, KK spectra, Yukawa couplings and moduli-space physics in PyTorch
+repo_url: https://github.com/lucas-ash/calabio
+repo_name: lucas-ash/calabio
+edit_uri: edit/main/docs/
+copyright: calabio contributors
+
+exclude_docs: |
+  _hooks.py
+  __pycache__/
+
+hooks:
+  - docs/_hooks.py
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            filters: ["!^_"]
+            show_if_no_docstring: false
+            heading_level: 2
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: install.md
+      - Quickstart: quickstart.md
+      - Tutorials: tutorials/index.md
+  - User guide:
+      - Conventions reference: conventions.md
+      - Architecture: architecture.md
+      - Testing tiers: testing.md
+      - Interoperability: interop.md
+      - Model zoo: model_zoo.md
+  - Benchmarks:
+      - Benchmark suite: benchmarks/index.md
+      - Community benchmark protocol: benchmarks/protocol.md
+      - Literature benchmark report: reports/literature_benchmark_report.md
+      - Phase 7 accuracy-gate report: reports/phase7_accuracy_gate_report.md
+  - API reference:
+      - geometry: api/geometry.md
+      - metrics: api/metrics.md
+      - operators: api/operators.md
+      - bundles: api/bundles.md
+      - pheno: api/pheno.md
+      - io: api/io.md
+      - benchmarks: api/benchmarks.md
+      - zoo: api/zoo.md
+  - Development:
+      - Contributing: contributing.md
+      - Changelog: changelog.md
+      - Roadmap: roadmap.md

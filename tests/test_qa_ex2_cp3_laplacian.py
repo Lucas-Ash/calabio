@@ -9,6 +9,7 @@ from calabio.geometry import sample_cp3_points
 from calabio.operators import Geometry, eval_function, laplacian_matrices, spectrum
 
 
+@pytest.mark.slow
 def test_cp3_laplacian_product_and_tensor_bases_match_exact_spectrum():
     cp3, pts, g = sample_cp3_points(n=30000, seed=0)
     geo = Geometry(cp3, pts, g, [1.0])

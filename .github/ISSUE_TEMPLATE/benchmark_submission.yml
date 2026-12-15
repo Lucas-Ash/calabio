@@ -1,0 +1,50 @@
+name: Benchmark submission
+description: Report a result (from calabio or another code) for comparison, following docs/benchmarks/protocol.md.
+labels: [benchmark]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Please read the [community benchmark protocol](https://github.com/lucas-ash/calabio/blob/main/docs/benchmarks/protocol.md) first.
+        Results evaluated on a shared point set (`calabio.io.export_pointset`) can be compared most precisely.
+  - type: input
+    id: problem
+    attributes:
+      label: Problem
+      description: Manifold, complex structure, Kähler class, bundle and quantity (e.g. "Fermat quintic, t=1, sigma").
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: Code and version
+      description: e.g. cymetric 0.x (commit), calabio 0.9.0, own code (link)
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: Value with uncertainty
+      description: The number, its statistical error and how that error was estimated.
+    validations:
+      required: true
+  - type: textarea
+    id: control
+    attributes:
+      label: Fubini–Study control value on the same points
+      description: Checks that weights and charts were read identically.
+  - type: textarea
+    id: pointset
+    attributes:
+      label: Point set
+      description: Link or attachment (calabio.pointset/1.0 or cymetric dataset.npz), number of points, seed.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction script or notebook
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware and wall-clock time

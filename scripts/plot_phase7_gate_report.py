@@ -1,4 +1,4 @@
-"""Figures for docs/phase7_accuracy_gate_report.md.
+"""Figures for docs/reports/phase7_accuracy_gate_report.md.
 
 Reads the amortized benchmark JSONs and data/benchmarks/phase7/gate_experiments.json
 and writes figures/benchmarks/phase7_gate_*.png.

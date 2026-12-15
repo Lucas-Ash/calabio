@@ -18,7 +18,6 @@ Verifies all Phase 6.1, 6.2, and 6.3 capabilities and exit criteria:
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 import matplotlib
 
@@ -59,7 +58,7 @@ from calabio.operators.background import Geometry
 from calabio.operators.hym import H0, curvature_norm_F0, hym_residual_metrics, hym_solve, lambda_F0
 from calabio.operators.laplacian import laplacian_matrices
 
-QA_DIR = Path(__file__).resolve().parent.parent / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR as QA_DIR  # noqa: E402
 QA_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -182,6 +181,7 @@ def test_phase6_geometry_aware_features_invariance():
 # ----------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_phase6_visual_qa_cohomology_harmonic_and_nonabelian_yukawas():
     """Full end-to-end Phase 6 QA benchmark generating qa_17 and qa_18 visual QA figures."""
     dev = _device()

@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use calabio in your research, please cite it using the metadata below, together with the methods papers referenced in the documentation."
+title: "calabio: numerical Calabi-Yau metrics, Hermitian-Yang-Mills connections, Kaluza-Klein spectra and Yukawa couplings in PyTorch"
+type: software
+authors:
+  - family-names: Ash
+    given-names: Lucas
+    # orcid: https://orcid.org/XXXX-XXXX-XXXX-XXXX   (to be filled in by the author)
+version: 0.9.0
+date-released: "2026-12-15"
+repository-code: "https://github.com/lucas-ash/calabio"
+url: "https://lucas-ash.github.io/calabio/"
+keywords:
+  - Calabi-Yau manifolds
+  - Ricci-flat metrics
+  - string phenomenology
+  - Hermitian-Yang-Mills
+  - Kaluza-Klein spectrum
+  - Yukawa couplings
+  - machine learning
+  - PyTorch
+# license: to be chosen by the author (see README); add the SPDX identifier here once a LICENSE file exists.

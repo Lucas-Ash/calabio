@@ -1,0 +1,97 @@
+# Changelog
+
+All notable changes to `calabio` are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). Before 1.0, minor versions may change the API.
+
+## [0.9.0] — Phase 8: ecosystem, benchmarks and documentation
+
+### Added
+- `calabio.benchmarks` and the `calabio-bench` command line:
+  - a versioned benchmark registry with 14 Tier-0 benchmarks (exact results, CPU) and 4 Tier-1
+    benchmarks (GPU literature reproductions);
+  - typed checks (`abs`, `rel`, `le`, `ge`, `eq`, and `sigma` with statistical errors);
+  - per-metric regression directions;
+  - a results schema `calabio.benchmark_results/1.0` that includes provenance, wall time and
+    peak memory;
+  - run-to-run comparison, and an HTML/Markdown dashboard with history plots;
+  - stored baselines in `data/benchmarks/baselines/`.
+- `calabio.metrics.fit_optimal_algebraic_metric` / `algebraic_metric_fn`: the Headrick–Nassar
+  optimal algebraic metric (Donaldson initialisation, then Cholesky-parameterised fp64 L-BFGS),
+  promoted from the benchmark script into the library.
+- `calabio.metrics.estimators.sigma_energy_with_errors`: σ and $E$ with block-jackknife errors.
+- `calabio.io` interop:
+  - the portable point-set format `calabio.pointset/1.0`
+    (`export_pointset` / `load_pointset`, with a manifold fingerprint check);
+  - the cymetric `dataset.npz` layout (`to_cymetric_dataset` / `from_cymetric_dataset`);
+  - `points_from_coordinates` for foreign points;
+  - `sigma_on_pointset`.
+- `calabio.zoo`: self-contained neural-metric checkpoints (`calabio.neural_checkpoint/1.0`),
+  SHA-256-verified manifests (`calabio.model_zoo/1.0`), safe archive download and caching, and
+  `load_pretrained`. Also `scripts/build_model_zoo.py` to train, verify and package the standard
+  entries.
+- `geometry.p5_33_mirror`: the cymyc $\mathbb{P}^5[3,3]$ mirror family.
+- Documentation site (MkDocs Material + mkdocstrings):
+  - installation, quickstart, a full conventions reference, architecture, testing tiers,
+    interop, model zoo, the benchmark suite and the community benchmark protocol;
+  - an API reference and the existing reports.
+- Five tutorial notebooks, with a fast CPU mode and Colab badges, plus a slow-tier test that
+  runs them.
+- CI/CD:
+  - per-push lint, CPU tests on Python 3.10–3.13, a quick Tier-0 benchmark compared with the
+    baseline, and a strict docs build;
+  - a nightly GPU workflow (full test suite, Tier-0 and Tier-1 benchmarks, dashboard artifact);
+  - docs deployment to GitHub Pages;
+  - tagged releases (build, check, publish to PyPI).
+- Community files: `CONTRIBUTING.md`, `CITATION.cff`, issue templates (including benchmark
+  submissions), a pull-request template, and a JOSS paper draft in `paper/`.
+
+### Changed
+- Tests are split into tiers. Unmarked tests form the CPU per-PR tier (114 tests, ≈ 1.5 min).
+  `slow` tests are correct on CPU but long. `gpu` tests have accuracy thresholds calibrated for
+  CUDA budgets; they are skipped without a GPU unless `CALABIO_RUN_GPU_TESTS_ON_CPU=1` is set.
+- Visual QA tests write figures to a temporary directory. They no longer overwrite the committed
+  `figures/qa/` images unless `CALABIO_WRITE_QA_FIGURES=1` is set, which
+  `scripts/generate_qa_figures.py` does.
+- Reports moved to `docs/reports/`. Absolute `file:///` links were replaced by repository-relative
+  links.
+- Lint: a `ruff` configuration (pyflakes and bugbear rules) was added and the code base cleaned
+  to pass it.
+
+### Fixed
+- `io.load_metric_checkpoint` and `zoo.load_neural_checkpoint` now rebuild complex polynomial
+  coefficients exactly. The old `re + 1j*im` reconstruction flipped signed zeros, which changed
+  the manifold's SHA-256 fingerprint after a round trip.
+
+### Known issues
+- For the non-unimodular $h^{1,1}=2$ toric models $\mathbb{P}_{11169}[18]$ and
+  $\mathbb{P}_{11226}[12]$, the Monte-Carlo volume of the GLSM metric comes out 4–6% above
+  $\kappa(t)$, which is several standard errors. The smooth models and the $h^{1,1}=1$ orbifolds
+  agree to about 1%.
+- The Phase 7 amortized accuracy gate is still open; see `docs/reports/phase7_accuracy_gate_report.md`.
+
+## [0.8.0] — Phase 7
+Amortized moduli-space metrics (FiLM / hypernetwork / concat / cross-attention), interpolated
+algebraic reference metrics, amortized line-bundle HYM, continuation and stability walls,
+Taylor-mode jets, and a phenomenology package (flavour observables, KK scale, SLHA2/JSON export).
+
+## [0.7.0] — Phase 6
+Automated line-bundle and monad cohomology, strong-form harmonic solvers, non-abelian Yukawa
+couplings and error budgets.
+
+## [0.6.0] — Phase 5
+Matrix-free GPU LOBPCG, Weyl-law diagnostics, $(0,q)$ Hodge and bundle-valued Dolbeault
+Laplacians.
+
+## [0.5.0] — Phase 4
+Unified `VectorBundle`, hybrid line-bundle HYM, non-abelian $SU(r)$ HYM, and Donaldson flow.
+
+## [0.4.0] — Phase 3
+Neural, hybrid and direct Ricci-flat metrics, Donaldson initialisation, and independent
+differential-geometric verification.
+
+## [0.3.0] — Phase 2
+General CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling.
+
+## [0.2.0] — Phase 1
+GPU execution engine, closed-form 3×3 kernels, HDF5 / SafeTensors I/O with provenance.

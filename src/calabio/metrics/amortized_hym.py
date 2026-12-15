@@ -203,7 +203,7 @@ class AmortizedHYMDataset:
         task = self.data.make_task(p)
         cl = task.cloud
         d_t = torch.as_tensor(self.bundles, dtype=torch.complex128, device=self.device)  # (r, F)
-        gs, ginvs, Ws, etas, lf0, nf0 = [], [], [], [], [], []
+        ginvs, Ws, etas, lf0, nf0 = [], [], [], [], []
         for a in range(0, cl.n, self.chunk):
             sl = slice(a, min(a + self.chunk, cl.n))
             if self.metric_model is None:

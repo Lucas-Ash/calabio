@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-We digitized the published benchmark figures directly from the vector PDF graphics of six foundational numerical Calabi–Yau papers via [digitize_literature.py](file:///c:/Users/lucas/calabio/scripts/digitize_literature.py) into [literature_digitized.json](file:///c:/Users/lucas/calabio/data/benchmarks/literature_digitized.json), and ran a comprehensive, reproducible benchmark suite for `calabio` (`v0.6.0`) via [benchmark_literature.py](file:///c:/Users/lucas/calabio/scripts/benchmark_literature.py) on an **NVIDIA GeForce RTX 5070 Laptop GPU** (`PyTorch 2.14.1+cu130`, `fp32` AdamW → `fp64` L-BFGS), saving all raw outputs to [calabio_benchmark_results.json](file:///c:/Users/lucas/calabio/data/benchmarks/calabio_benchmark_results.json).
+We digitized the published benchmark figures directly from the vector PDF graphics of six foundational numerical Calabi–Yau papers via [digitize_literature.py](../../scripts/digitize_literature.py) into [literature_digitized.json](../../data/benchmarks/literature_digitized.json), and ran a comprehensive, reproducible benchmark suite for `calabio` (`v0.6.0`) via [benchmark_literature.py](../../scripts/benchmark_literature.py) on an **NVIDIA GeForce RTX 5070 Laptop GPU** (`PyTorch 2.14.1+cu130`, `fp32` AdamW → `fp64` L-BFGS), saving all raw outputs to [calabio_benchmark_results.json](../../data/benchmarks/calabio_benchmark_results.json).
 
 ### Headline Findings
 
@@ -38,7 +38,7 @@ We digitized the published benchmark figures directly from the vector PDF graphi
 ## 2. Methodology & Metric Convention Reconciliation
 
 ### 2.1 Digitization Procedure
-All six reference PDFs contained native vector graphics (Mathematica or Matplotlib paths). Rather than visually estimating pixels, [digitize_literature.py](file:///c:/Users/lucas/calabio/scripts/digitize_literature.py) extracts exact double-precision curve vertices from `page.get_drawings()` via PyMuPDF, calibrates each axis against the drawn vector tick marks or Seaborn gridlines (residual $< 10^{-3}$), and verifies every series against exact text anchors published in each paper (e.g., Headrick–Nassar Eq. 4.10, `cymetric` p. 21 headline values, `cymyc` Table 1).
+All six reference PDFs contained native vector graphics (Mathematica or Matplotlib paths). Rather than visually estimating pixels, [digitize_literature.py](../../scripts/digitize_literature.py) extracts exact double-precision curve vertices from `page.get_drawings()` via PyMuPDF, calibrates each axis against the drawn vector tick marks or Seaborn gridlines (residual $< 10^{-3}$), and verifies every series against exact text anchors published in each paper (e.g., Headrick–Nassar Eq. 4.10, `cymetric` p. 21 headline values, `cymyc` Table 1).
 
 ### 2.2 Reconciling Definitions Across Codes
 - **Monge–Ampère $\sigma$-measure** is **100% identical** across all six papers and `calabio`:
@@ -55,7 +55,7 @@ All six reference PDFs contained native vector graphics (Mathematica or Matplotl
 
 ## 3. Fermat Quintic ($\psi = 0$): Algebraic vs. Neural Comparison
 
-![Fermat Quintic Algebraic vs Neural Comparison](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_01_quintic_algebraic_vs_neural.png)
+![Fermat Quintic Algebraic vs Neural Comparison](../../figures/benchmarks/bench_01_quintic_algebraic_vs_neural.png)
 
 ### 3.1 Algebraic Degree Scaling ($k = 1 \dots 10$): Headrick–Nassar vs. Donaldson vs. `calabio`
 
@@ -103,7 +103,7 @@ In addition, `calabio`'s **blended two-piece `MetricModel`** (`Ansatz(cy, [k], [
 
 ## 4. Dwork Moduli Sweep ($\psi \in [0, 2]$) & Head-to-Head vs. `cymyc` on $\mathbb{P}^5[3,3]$
 
-![Dwork Quintic Moduli Dependence and Head-to-Head on cymyc P5[3,3]](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_02_dwork_moduli_and_cymyc_p533.png)
+![Dwork Quintic Moduli Dependence and Head-to-Head on cymyc P5[3,3]](../../figures/benchmarks/bench_02_dwork_moduli_and_cymyc_p533.png)
 
 ### 4.1 Dwork Quintic Moduli Dependence ($\sum_i z_i^5 - 5\psi \prod_i z_i = 0$)
 
@@ -136,7 +136,7 @@ In addition, `calabio`'s **blended two-piece `MetricModel`** (`Ansatz(cy, [k], [
 
 ## 5. Curvature Fidelity, Kähler Pareto Plane & Topology
 
-![Convention-Free Ricci Reduction, Kahler Pareto Plane, and Euler Characteristic](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_03_ricci_kahler_and_euler.png)
+![Convention-Free Ricci Reduction, Kahler Pareto Plane, and Euler Characteristic](../../figures/benchmarks/bench_03_ricci_kahler_and_euler.png)
 
 1. **Universal Linear $\sigma \leftrightarrow \mathcal{R}$ Law (`bench_03`a):** Across both `calabio` (algebraic $k=1 \dots 4$ and exact-Kähler neural models) and `cymetric`, the convention-free Ricci scalar reduction $\mathcal{R}_{\text{CY}} / \mathcal{R}_{\text{FS}}$ scales cleanly and linearly with $\sigma$, confirming that minimizing the Monge–Ampère residual directly drives the Ricci tensor to zero whenever $d\omega = 0$ is respected.
 2. **Exact-Kähler Pareto Dominance (`bench_03`b):** Exact-Kähler potential architectures (`calabio` `PhiNet`/`Hybrid`, `cymyc` `ddc`, `cymetric` `Phi`) separate cleanly by **five to six orders of magnitude** in Kähler closure error ($\|d\omega\| \sim 10^{-7}$) from non-Kähler metric-perturbation ansätze (`cymetric` `Mult`/`Matrix`/`Free`, `cymyc` `Section`, `calabio` `Direct` at $\|d\omega\| \sim 10^{-1}$). `calabio` `PhiNet 3×96` sits at the bottom-left Pareto frontier ($\sigma = 0.00245$, $\|d\omega\| = 5.82 \times 10^{-7}$).
@@ -146,7 +146,7 @@ In addition, `calabio`'s **blended two-piece `MetricModel`** (`Ansatz(cy, [k], [
 
 ## 6. Downstream Physics & Ecosystem Capability Audit
 
-![Scalar KK Spectrum vs Braun et al. 2008 and Capability Matrix](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_04_kk_spectrum_and_capabilities.png)
+![Scalar KK Spectrum vs Braun et al. 2008 and Capability Matrix](../../figures/benchmarks/bench_04_kk_spectrum_and_capabilities.png)
 
 ### 6.1 Fermat Quintic Scalar KK Spectrum vs. Braun, Brelidze, Douglas, Ovrut (2008)
 
@@ -169,12 +169,12 @@ In addition, `calabio`'s **blended two-piece `MetricModel`** (`Ansatz(cy, [k], [
 
 ## 7. Reproducibility & Artifacts
 
-- **Digitization script:** [scripts/digitize_literature.py](file:///c:/Users/lucas/calabio/scripts/digitize_literature.py) → [data/benchmarks/literature_digitized.json](file:///c:/Users/lucas/calabio/data/benchmarks/literature_digitized.json)
-- **Permanent benchmark & plotting suite:** [scripts/benchmark_literature.py](file:///c:/Users/lucas/calabio/scripts/benchmark_literature.py) → [data/benchmarks/calabio_benchmark_results.json](file:///c:/Users/lucas/calabio/data/benchmarks/calabio_benchmark_results.json)
+- **Digitization script:** [scripts/digitize_literature.py](../../scripts/digitize_literature.py) → [data/benchmarks/literature_digitized.json](../../data/benchmarks/literature_digitized.json)
+- **Permanent benchmark & plotting suite:** [scripts/benchmark_literature.py](../../scripts/benchmark_literature.py) → [data/benchmarks/calabio_benchmark_results.json](../../data/benchmarks/calabio_benchmark_results.json)
   - Full run (GPU): `python scripts/benchmark_literature.py`
   - Fast plot regeneration: `python scripts/benchmark_literature.py --plot-only`
 - **Comparison figures:**
-  - [bench_01_quintic_algebraic_vs_neural.png](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_01_quintic_algebraic_vs_neural.png)
-  - [bench_02_dwork_moduli_and_cymyc_p533.png](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_02_dwork_moduli_and_cymyc_p533.png)
-  - [bench_03_ricci_kahler_and_euler.png](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_03_ricci_kahler_and_euler.png)
-  - [bench_04_kk_spectrum_and_capabilities.png](file:///c:/Users/lucas/calabio/figures/benchmarks/bench_04_kk_spectrum_and_capabilities.png)
+  - [bench_01_quintic_algebraic_vs_neural.png](../../figures/benchmarks/bench_01_quintic_algebraic_vs_neural.png)
+  - [bench_02_dwork_moduli_and_cymyc_p533.png](../../figures/benchmarks/bench_02_dwork_moduli_and_cymyc_p533.png)
+  - [bench_03_ricci_kahler_and_euler.png](../../figures/benchmarks/bench_03_ricci_kahler_and_euler.png)
+  - [bench_04_kk_spectrum_and_capabilities.png](../../figures/benchmarks/bench_04_kk_spectrum_and_capabilities.png)

@@ -72,7 +72,7 @@ from calabio.plotting import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-QA_FIG_DIR = REPO_ROOT / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR  # noqa: E402
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -87,6 +87,7 @@ def _assert_valid_qa_png(path: Path) -> None:
     assert float(np.std(img[..., :3])) > 0.02
 
 
+@pytest.mark.slow
 def test_qa_visual_01_cp3_laplacian_and_strong_form():
     cp3, pts, g = sample_cp3_points(n=25000, seed=0)
     dev = "cuda" if torch.cuda.is_available() else None
@@ -241,6 +242,7 @@ def test_qa_visual_02_gpu_kernels_parity_and_speedup(tq_cy, tq_qa_points):
     _assert_valid_qa_png(out)
 
 
+@pytest.mark.slow
 def test_qa_visual_03_general_cicy_landscape():
     specs = [
         ("quintic", 150),

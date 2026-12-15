@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "calabio"
-version = "0.8.0"
+version = "0.9.0"
 description = "Numerical Calabi-Yau metrics, differential operators, HYM bundles, physical Yukawa couplings, amortized moduli-space learning and phenomenology export on CICYs."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,6 +21,20 @@ dependencies = [
 dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
+    "ruff>=0.6",
+    "mypy>=1.10",
+]
+docs = [
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.25",
+    "pymdown-extensions>=10.0",
+]
+tutorials = [
+    "jupyterlab>=4.0",
+    "ipykernel>=6.0",
+    "nbformat>=5.9",
+    "nbclient>=0.10",
 ]
 
 [project.scripts]
@@ -30,14 +44,48 @@ calabio-fit-tq = "calabio.pipelines.metric_pipeline:main_tetraquadric"
 calabio-run-physics = "calabio.pipelines.physics_pipeline:main_physics"
 calabio-hym-conv = "calabio.pipelines.physics_pipeline:main_hym_conv"
 calabio-plot = "calabio.plotting.figures:main"
+calabio-bench = "calabio.benchmarks.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"calabio.zoo" = ["manifest.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
 markers = [
-    "slow: marks tests that take longer (e.g. large point-set runs or full optimizations)",
-    "gpu: marks tests requiring a CUDA-capable GPU",
+    "slow: correct on CPU but too long for the per-PR tier (large point sets or full optimizations)",
+    "gpu: accuracy thresholds calibrated for CUDA training budgets (skipped without a GPU)",
+]
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+extend-exclude = ["cy_physics.zip"]
+
+[tool.ruff.lint]
+# pyflakes (F), syntax errors (E9) and bugbear (B). Style rules are not enforced.
+select = ["E9", "F", "B"]
+ignore = [
+    "B008",  # function calls in defaults (torch.device / dataclass field factories are intentional)
+    "B023",  # closures over loop variables are used deliberately in per-iteration lambdas
+    "B028",  # warnings without stacklevel
+    "B905",  # zip() without strict= (py310 target)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+
+[tool.mypy]
+ignore_missing_imports = true
+follow_imports = "silent"
+# Type-checked in CI (the Phase 8 public-API modules); extend this list as modules are annotated.
+files = [
+    "src/calabio/benchmarks",
+    "src/calabio/zoo",
+    "src/calabio/io/interop.py",
+    "src/calabio/metrics/estimators.py",
+    "src/calabio/metrics/optimal_algebraic.py",
 ]

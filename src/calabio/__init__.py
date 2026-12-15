@@ -149,7 +149,7 @@ from .pipelines import (
 )
 from .plotting import generate_all_figures
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 __all__ = [
     "AmortizedMetricDataset",

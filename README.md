@@ -2,6 +2,21 @@
 
 Numerical Calabi-Yau metrics, differential operators, Hermitian-Yang-Mills (HYM) line-bundle metrics, harmonic zero modes, physical Yukawa couplings, amortized moduli-space learning, and phenomenology export on Complete-Intersection Calabi-Yau threefolds (CICYs), organized as a long-term Python library with an exercise-driven QA suite.
 
+[![CI](https://github.com/lucas-ash/calabio/actions/workflows/ci.yml/badge.svg)](https://github.com/lucas-ash/calabio/actions/workflows/ci.yml)
+
+- **Documentation:** `mkdocs serve` (sources in [`docs/`](docs/index.md)), including the
+  [quickstart](docs/quickstart.md), the [conventions reference](docs/conventions.md) and the
+  [benchmark suite](docs/benchmarks/index.md). The site is published to GitHub Pages by
+  `.github/workflows/docs.yml` once Pages is enabled.
+- **Tutorials:** five notebooks in [`tutorials/`](tutorials/) (see [docs/tutorials](docs/tutorials/index.md)).
+- **Benchmarks:** `calabio-bench list | run | compare | dashboard`.
+- **Pre-trained metrics:** `calabio.zoo.load_pretrained(...)` ([model zoo](docs/model_zoo.md)).
+- **Citing:** [`CITATION.cff`](CITATION.cff); JOSS draft in [`paper/`](paper/paper.md).
+- **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [benchmark protocol](docs/benchmarks/protocol.md).
+
+> **Licence:** no licence has been chosen yet. Until a `LICENSE` file is added, the code is not
+> open source in the legal sense. A licence is required for the PyPI release and the JOSS submission.
+
 ## Repository Layout
 
 ```
@@ -10,7 +25,7 @@ calabio/
 ├── src/calabio/                    # Core installable Python library
 │   ├── core/                       # GPU DeviceContext, closed-form 3x3 Hermitian kernels, torch monomials
 │   ├── geometry/                   # General CICYs, free quotients, native smooth ToricCYs, adaptive sampling
-│   ├── io/                         # Provenance-stamped HDF5 point clouds & SafeTensors checkpoints
+│   ├── io/                         # Provenance-stamped HDF5 point clouds, SafeTensors checkpoints, portable point sets / cymetric interop
 │   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric,
 │   │                               #   amortized ConditionalPhiNetworkMetric g(z; t, psi), continuation & stability walls
 │   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
@@ -18,19 +33,25 @@ calabio/
 │   ├── bundles/                    # VectorBundle (LineBundleSum, TangentBundle, Monad, Extension), cohomology, Yukawas
 │   ├── pheno/                      # Flavor observables (hierarchies, CKM/PMNS, J), KK scale, moduli sensitivity, JSON/SLHA2 export
 │   ├── pipelines/                  # End-to-end metric, physics & moduli-scan workflow orchestration
+│   ├── benchmarks/                 # Versioned benchmark registry, runner, comparison & dashboard (calabio-bench)
+│   ├── zoo/                        # Pre-trained neural metrics with SHA-256-verified manifests
 │   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
-├── scripts/                        # Thin CLI wrappers matching the original exercise workflows
+├── scripts/                        # Thin CLI wrappers, benchmark/figure scripts, build_model_zoo.py
 ├── data/
-│   └── reference_results/          # Original reference JSON outputs (QA regression baselines)
+│   ├── reference_results/          # Original reference JSON outputs (QA regression baselines)
+│   └── benchmarks/                 # Literature data, benchmark results and baselines/ for calabio-bench
+├── docs/                           # MkDocs site: guides, conventions, benchmark protocol, reports, API
+├── tutorials/                      # Five Jupyter tutorials (fast CPU mode via CALABIO_TUTORIAL_FAST=1)
+├── paper/                          # JOSS paper draft
 ├── figures/                        # Generated diagnostic figures
-├── tests/                          # Pytest QA suite mapped to Exercises 0–5 + figure verification
+├── tests/                          # Pytest QA suite (tiers: default / slow / gpu)
 └── cy_physics.zip                  # Original archive (preserved)
 ```
 
 ## Installation
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev]"          # add ,docs and/or ,tutorials for the docs site and notebooks
 ```
 
 ## Running the QA Suite & Live Visual QA Graphs
@@ -38,11 +59,16 @@ pip install -e ".[dev]"
 The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow, Phase 5 matrix-free GPU LOBPCG, Weyl's law, $(0,q)$-form Hodge Laplacians, and bundle-valued charged KK towers, Phase 6 automated cohomology, strong-form harmonic solvers and non-abelian Yukawas, Phase 7 amortized moduli-space metrics (FiLM / hypernetwork / concat / cross-attention conditioning, interpolated algebraic base metric), amortized line-bundle HYM, continuation, and phenomenology export) and generates **20 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
-# Run the complete QA suite (133 tests, CPU + CUDA if available)
+# Tier 0 (every pull request, ~1.5 min on CPU)
+pytest -m "not slow and not gpu"
+# Everything (slow CPU tests; `gpu` tests run only with CUDA or CALABIO_RUN_GPU_TESTS_ON_CPU=1)
 pytest
 
-# Regenerate only the 15 core live visual QA graphs into figures/qa/
-# (qa_16 to qa_20 are written by their phase tests)
+# Benchmarks against exact results (Tier 0, CPU) and the literature (Tier 1, GPU)
+calabio-bench run --tier 0 --quick
+calabio-bench run --tier 1 --out results_gpu.json
+
+# Regenerate the committed visual QA graphs in figures/qa/ (tests otherwise write to a temp dir)
 python scripts/generate_qa_figures.py
 
 # Phase 7 exit-gate benchmark (amortized tetraquadric slope-zero metric)
@@ -113,6 +139,9 @@ Generated live visual QA graphs in `figures/qa/`:
    ```
 
 ## Conventions
+
+The complete reference, covering point weights, σ/E, Ricci measure, HYM, Yukawa normalisation,
+moduli metrics, PDG conventions and the KK scale, is in [docs/conventions.md](docs/conventions.md). In brief:
 
 - Kähler form: $\omega = i g_{a\bar b}\, dz^a \wedge d\bar z^b$; Riemannian metric $ds^2 = 2 g_{a\bar b}\, dz^a d\bar z^b$.
 - Volume normalization: $g$ is rescaled in `Geometry` so $\mathrm{Vol}(X) = 1$; Laplacian eigenvalues are reported in units of $\mathrm{Vol}^{-1/3}$.

@@ -29,7 +29,6 @@ from typing import Any
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.ticker as mticker
 import numpy as np
 import torch
 
@@ -799,7 +798,7 @@ def generate_plots(lit: dict[str, Any], cal: dict[str, Any]) -> list[Path]:
         d = cj["fig3_sigma_vs_time_min"][k_lbl]
         ax2.loglog([t * 60.0 for t in d["time_min"]], d["sigma"], ls, color=col, lw=1.4, alpha=0.75)
 
-    for lbl, t_s, sig, col, mk, leg in entries:
+    for _lbl, t_s, sig, col, mk, leg in entries:
         ax2.loglog(t_s, sig, marker=mk, color=col, ms=8.0, markeredgecolor="black", markeredgewidth=0.6,
                    linestyle="none", label=leg, zorder=6)
 
@@ -824,7 +823,7 @@ def generate_plots(lit: dict[str, Any], cal: dict[str, Any]) -> list[Path]:
         ("calabio\nPhi 3×96 sq", cal["fermat_quintic_neural"]["PhiNet_3x96_square"]["time_s"],
          cal_s96, "#009e73", "*"),
     ]
-    for i, (lbl, t_s, sig, col, mk) in enumerate(cal_points):
+    for _i, (_lbl, t_s, sig, col, mk) in enumerate(cal_points):
         ms = 12 if mk == "*" else 8.5
         ax2.loglog(t_s, sig, marker=mk, color=col, ms=ms, markeredgecolor="black", markeredgewidth=0.7,
                    linestyle="none", zorder=8)
@@ -841,7 +840,7 @@ def generate_plots(lit: dict[str, Any], cal: dict[str, Any]) -> list[Path]:
         "calabio\nHybrid k=2": (10, 4),
         "calabio\nPhi 3×96 sq": (-82, -16),
     }
-    for lbl, t_s, sig, col, mk in cal_points:
+    for lbl, t_s, sig, _col, _mk in cal_points:
         dx, dy = ann_offsets[lbl]
         ax2.annotate(
             lbl.replace("\n", " "), (t_s, sig),
@@ -917,11 +916,11 @@ def generate_plots(lit: dict[str, Any], cal: dict[str, Any]) -> list[Path]:
     cymyc_sig = cy["fig1_p5_33_mirror_trajectories"]["sigma"]
     ax2.semilogy(
         cymyc_sig["ddc"]["epochs"], cymyc_sig["ddc"]["values"], "o-", color="#2ca02c", lw=2.0, ms=5,
-        label=f"cymyc ddc (200k pts, 120 ep): Table 1 σ=4.7±1.2×10⁻³",
+        label="cymyc ddc (200k pts, 120 ep): Table 1 σ=4.7±1.2×10⁻³",
     )
     ax2.semilogy(
         cymyc_sig["Section"]["epochs"], cymyc_sig["Section"]["values"], "s--", color="#1f77b4", lw=2.0, ms=5,
-        label=f"cymyc Section (non-Kähler): Table 1 σ=3.9±2.1×10⁻³",
+        label="cymyc Section (non-Kähler): Table 1 σ=3.9±2.1×10⁻³",
     )
     # Plot calabio P^5[3,3] Adam + L-BFGS trajectory mapped onto step/epoch axis
     h_p5 = cal["cymyc_p5_33_psi005"]["PhiNet_3x64_square"]["history"]

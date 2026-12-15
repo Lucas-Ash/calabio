@@ -407,7 +407,6 @@ def plot_qa_toric_hypersurfaces(
 
     # Panel 2: Exact cubic Kahler-cone volume scaling on resolved P11222[8]: kappa(1, t1) = 8 + 12 t1
     t1_vals = p11222_scan["t1"]
-    vol_ex = p11222_scan["vol_exact"]
     vol_mc = p11222_scan["vol_mc"]
     vol_se = p11222_scan["vol_err"]
 

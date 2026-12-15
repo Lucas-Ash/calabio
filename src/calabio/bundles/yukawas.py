@@ -140,7 +140,6 @@ def nonabelian_holomorphic_yukawa(
     # Step 1: W1[n, nu, rho, b, c, I] = sum_{mu, a} eps_form[mu, nu, rho] T_abc[a, b, c] n1[n, mu, a, I]
     # Better: contract T_abc with n1 first -> (n, mu, b, c, I), then form wedge!
     # Wait: even cleaner & fast: loop over the 6 nonzero (mu, nu, rho) permutations of eps_form!
-    m = len(n1)
     h1, h2, h3 = int(n1.shape[3]), int(n2.shape[3]), int(n3.shape[3])
     v_s = geo.v[sel]
     pref = -1j * v_s * geo.Omega[sel] / geo.detg[sel] / float(v_s.sum())  # (m,)
@@ -231,7 +230,6 @@ def yukawa_error_budget(
         diff_jk.append(lh - la)
         sv_jk.append(yukawa_invariants(Yk))
 
-    lam_amb_arr = np.stack(lam_amb_jk, axis=0)
     lam_harm_arr = np.stack(lam_harm_jk, axis=0)
     diff_arr = np.stack(diff_jk, axis=0)
     sv_arr = np.stack(sv_jk, axis=0)

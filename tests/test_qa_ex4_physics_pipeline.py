@@ -6,8 +6,6 @@ import pytest
 
 from calabio.bases import ProductBasis, TensorBasis
 from calabio.bundles import (
-    MODEL,
-    ambient_zero_modes,
     dbar_primitive_P1,
     eval_primitive,
     kappa_coeffs,
@@ -82,6 +80,7 @@ def test_product_and_tensor_basis_agree_on_tetraquadric(tq_cy, tq_qa_points):
     assert np.allclose(lam_p, lam_t, rtol=1e-9, atol=1e-9)
 
 
+@pytest.mark.slow
 def test_full_physics_pipeline_fs_invariants(tq_cy, tq_qa_points, tmp_path):
     out_json = tmp_path / "physics_fs_qa.json"
     res = run_physics_point(
@@ -121,6 +120,7 @@ def test_full_physics_pipeline_fs_invariants(tq_cy, tq_qa_points, tmp_path):
     assert np.mean(g_j1) < np.mean(g_j0) < np.mean(g_amb)
 
 
+@pytest.mark.slow
 def test_regression_against_reference_fs_tau1(tq_cy, reference_results):
     """Compare FS tau=1.0 physics outputs against reference JSON baselines within MC tolerance."""
     ref_fs = reference_results["physics_fs_tau1.0"]

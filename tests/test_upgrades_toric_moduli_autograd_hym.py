@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -17,7 +16,6 @@ import torch
 
 from calabio.bundles import MonadBundle
 from calabio.geometry import (
-    TORIC_CATALOG,
     ToricCY,
     bicubic,
     fermat_quintic,
@@ -31,14 +29,11 @@ from calabio.geometry import (
     toric_p11226,
 )
 from calabio.metrics import (
-    Ansatz,
     DirectMetric,
-    HybridMetric,
     NeuralMetricDataset,
     PhiNetworkMetric,
     kahler_moduli_geodesic,
     kahler_moduli_metric,
-    kahler_moduli_path_length,
     numerical_kahler_moduli_metric,
     train_neural_metric,
     triple_intersection_tensor,
@@ -59,7 +54,7 @@ from calabio.operators import (
     train_nonabelian_hym,
 )
 
-QA_DIR = Path(__file__).resolve().parents[1] / "figures" / "qa"
+from _qa_paths import QA_FIG_DIR as QA_DIR  # noqa: E402
 
 
 # ============================================================================
@@ -219,6 +214,7 @@ def test_numerical_zamolodchikov_hodge_bound() -> None:
     assert float(res["excess_eigenvalues"].max()) > 1e-3  # FS is non-harmonic transversely
 
 
+@pytest.mark.slow
 def test_weil_petersson_dwork_quintic_conifold() -> None:
     wp0 = weil_petersson_metric(fermat_quintic, 0.0, n_samples=1500, h=2e-2, seed=0)
     assert 0.14 < wp0["G_wp"] < 0.26  # CDGP (1991) exact value ~ 0.195
@@ -247,6 +243,7 @@ def test_weil_petersson_dwork_quintic_conifold() -> None:
 # ============================================================================
 
 
+@pytest.mark.slow
 def test_autograd_curvature_matches_fd_and_hits_machine_epsilon_kahler() -> None:
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     fq = fermat_quintic(0.0)
@@ -336,6 +333,7 @@ def test_hym_normalized_residuals_scale_invariant_abelian_and_nonabelian() -> No
 # ============================================================================
 
 
+@pytest.mark.slow
 def test_visual_qa_16_toric_moduli_autograd_hym() -> None:
     """Generate QA-16 confirming non-unimodular KS toric, moduli-space geodesics/WP,
     autograd curvature precision, and normalized HYM residuals."""

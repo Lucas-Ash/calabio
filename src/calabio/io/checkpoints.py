@@ -161,9 +161,10 @@ def load_metric_checkpoint(
     if cy is None:
         coeffs = []
         for j in range(len(m_info["degrees"])):
-            c_re = tensors[f"cy_c_re_{j}"].numpy()
-            c_im = tensors[f"cy_c_im_{j}"].numpy()
-            coeffs.append(c_re + 1j * c_im)
+            c = np.empty(tensors[f"cy_c_re_{j}"].shape, dtype=np.complex128)
+            # Assign parts directly (``re + 1j * im`` flips signed zeros and breaks the SHA-256 fingerprint)
+            c.real, c.imag = tensors[f"cy_c_re_{j}"].numpy(), tensors[f"cy_c_im_{j}"].numpy()
+            coeffs.append(c)
         cy = CICY(m_info["name"], m_info["ambient"], m_info["degrees"], coeffs)
     else:
         exp_sha = manifold_signature(cy)["sha256"]

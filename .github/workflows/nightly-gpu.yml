@@ -1,0 +1,69 @@
+name: Nightly GPU
+
+# Tier-1 physics regression on a self-hosted CUDA runner: the full test suite (including `slow`
+# and `gpu` tests and the tutorials), Tier-0 + Tier-1 benchmarks and the benchmark dashboard.
+# Register a runner with the labels `self-hosted, linux, gpu` (Settings -> Actions -> Runners).
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: "Run benchmarks in quick mode"
+        type: boolean
+        default: false
+
+concurrency:
+  group: nightly-gpu
+  cancel-in-progress: false
+
+env:
+  MPLBACKEND: Agg
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  gpu:
+    if: github.repository == 'lucas-ash/calabio'
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment
+        run: |
+          nvidia-smi
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install -e ".[dev,tutorials]"
+          python -c "import torch; assert torch.cuda.is_available(), 'CUDA not available'; print(torch.__version__, torch.cuda.get_device_name(0))"
+      - name: Full test suite (Tier 0 + slow + gpu + tutorials)
+        run: |
+          . .venv/bin/activate
+          pytest -o addopts="" -q --durations=30 --junitxml=junit_gpu.xml
+      - name: Benchmarks (Tier 0 + Tier 1)
+        if: always()
+        run: |
+          . .venv/bin/activate
+          QUICK=""; if [ "${{ inputs.quick }}" = "true" ]; then QUICK="--quick"; fi
+          calabio-bench run --tier 0 --tier 1 --device cuda $QUICK --out bench_gpu.json --markdown bench_gpu.md
+      - name: Dashboard and comparison with the last accepted GPU baseline
+        if: always()
+        run: |
+          . .venv/bin/activate
+          BASE=data/benchmarks/baselines/tier01_gpu.json
+          if [ -f "$BASE" ]; then
+            calabio-bench dashboard "$BASE" bench_gpu.json --baseline "$BASE" --out dashboard
+          else
+            echo "::notice::No GPU baseline yet; copy bench_gpu.json to $BASE once the numbers are reviewed."
+            calabio-bench dashboard bench_gpu.json --out dashboard
+          fi
+          cat dashboard/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-gpu-${{ github.run_number }}
+          path: |
+            junit_gpu.xml
+            bench_gpu.*
+            dashboard/
+          retention-days: 90

@@ -45,6 +45,7 @@ def test_canonical_model_classification_and_anomaly():
     assert np.all(c2_vals <= 24.0)
 
 
+@pytest.mark.slow
 def test_model_search_reproduces_baseline_candidates():
     cands = search_line_bundle_models(degree_range=range(-3, 4), seed=0)
     assert len(cands) == 165

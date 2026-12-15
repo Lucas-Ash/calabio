@@ -6,14 +6,14 @@ from layer inputs a (all copies, bias only on the value copy) and MC-sampled GGN
 Step: Martens-Grosse K-FAC with exact-quadratic-model rescaling + momentum (2D subspace) and
 Levenberg-Marquardt damping adaptation.
 
-Results are summarised in docs/phase7_accuracy_gate_report.md (section 6).
+Results are summarised in docs/reports/phase7_accuracy_gate_report.md (section 6).
 
 usage: CALABIO_EXP_DIR=<dir with ref_k3.pkl> python scripts/experiment_phase7_kfac.py MODE HIDDEN DEPTH SECONDS [BATCH] [SAMPLES]
 MODE: adam | kfac | check
 """
 import os, sys, time, math, warnings
 import numpy as np, torch
-from torch.func import functional_call, jvp
+from torch.func import jvp
 
 warnings.filterwarnings("ignore")
 from calabio.geometry import symmetric_tetraquadric, make_points
