@@ -11,7 +11,9 @@ from .catalog import (
     cicy_p6_223,
     cicy_p7_2222,
     fermat_quintic,
+    permute_factor_points,
     quintic,
+    symmetric_tetraquadric,
 )
 from .cicy import (
     CICY,
@@ -74,6 +76,8 @@ __all__ = [
     "TORIC_CATALOG",
     "ToricCY",
     "bicubic",
+    "permute_factor_points",
+    "symmetric_tetraquadric",
     "bicubic_z3",
     "check_omega_invariance",
     "cicy_five_p1",

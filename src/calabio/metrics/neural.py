@@ -212,6 +212,41 @@ class SpectralFeatureMap(nn.Module):
             )
         return torch.cat(feats, dim=1)
 
+    def jets(self, Z: torch.Tensor, J: torch.Tensor) -> torch.Tensor:
+        """Exact packed jets ``(n, 25, out_dim)`` of the features along the 3 local coordinates ``Z + J zeta``.
+
+        Same values as :meth:`forward` in copy 0, plus the analytic holomorphic first derivatives and
+        the mixed Wirtinger Hessian ``d_a d_bbar`` (see :func:`gram_feature_jets`).
+        """
+        n = Z.shape[0]
+        parts: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]] = []
+        if not self.is_toric:
+            if self._uniform_cicy_blocks is not None:
+                nb, m = self._uniform_cicy_blocks
+                v, d, D = gram_feature_jets(
+                    Z.reshape(n, nb, m), J.reshape(n, nb, m, 3), self._tri_i_0, self._tri_j_0
+                )
+                return jet_pack(
+                    v.reshape(n, -1),
+                    d.permute(0, 2, 1, 3).reshape(n, 3, -1),
+                    D.permute(0, 2, 3, 1, 4).reshape(n, 3, 3, -1),
+                )
+            for idx, blk in enumerate(self.blocks):
+                parts.append(
+                    gram_feature_jets(
+                        Z[:, blk], J[:, blk], getattr(self, f"_tri_i_{idx}"), getattr(self, f"_tri_j_{idx}")
+                    )
+                )
+        else:
+            for idx in range(self.n_tables):
+                s, dS = eval_monomials_torch(Z, getattr(self, f"E_{idx}"), deriv=True)
+                parts.append(
+                    gram_feature_jets(
+                        s, dS @ J, getattr(self, f"_tri_i_{idx}"), getattr(self, f"_tri_j_{idx}")
+                    )
+                )
+        return jet_pack(*(torch.cat(xs, dim=-1) for xs in zip(*parts)))
+
 
 # ----------------------------------------------------------------------------
 # Smooth C^infinity activation & residual MLP backbone
@@ -266,6 +301,163 @@ class _SmoothResMLP(nn.Module):
         for layer in self.layers:
             h = h + self.act(layer(h))
         return self.out_proj(h)
+
+    def forward_jet(self, T: torch.Tensor) -> torch.Tensor:
+        """Taylor-mode forward of a packed jet ``T (n, 25, in_dim)`` -> ``(n, 25, out_dim)``."""
+        h = jet_activation(self.act, jet_linear(T, self.in_proj))
+        for layer in self.layers:
+            h = h + jet_activation(self.act, jet_linear(h, layer))
+        return jet_linear(h, self.out_proj)
+
+
+# ----------------------------------------------------------------------------
+# Taylor-mode (jet) propagation of d and d dbar through the phi-network
+# ----------------------------------------------------------------------------
+#
+# A real field h(zeta) on the 3 local holomorphic coordinates is carried as the packed real tensor
+#   T (n, 25, k) = [h, Re d_a h (3), Im d_a h (3), Re d_a d_bbar h (9), Im d_a d_bbar h (9)]
+# so every Linear layer acts on all 25 "copies" with one matmul (the bias only on the value copy),
+# and d dbar phi comes out of a single forward pass instead of 7 nested autograd passes.
+
+JET_COPIES = 25
+
+
+def jet_pack(v: torch.Tensor, d: torch.Tensor, D: torch.Tensor) -> torch.Tensor:
+    """Pack value ``(n, k)``, ``d_a (n, 3, k)`` and ``d_a d_bbar (n, 3, 3, k)`` into ``(n, 25, k)`` real."""
+    n, k = v.shape
+    return torch.cat(
+        (v[:, None], d.real, d.imag, D.real.reshape(n, 9, k), D.imag.reshape(n, 9, k)), dim=1
+    )
+
+
+def jet_unpack(T: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Inverse of :func:`jet_pack`."""
+    n, _, k = T.shape
+    d = torch.complex(T[:, 1:4], T[:, 4:7])
+    D = torch.complex(T[:, 7:16], T[:, 16:25]).reshape(n, 3, 3, k)
+    return T[:, 0], d, D
+
+
+def jet_linear(T: torch.Tensor, layer: nn.Linear) -> torch.Tensor:
+    """Apply ``nn.Linear`` to every copy of a jet (bias on the value copy only)."""
+    out = T @ layer.weight.T
+    if layer.bias is not None:
+        out = torch.cat((out[:, :1] + layer.bias, out[:, 1:]), dim=1)
+    return out
+
+
+def jet_affine(T: torch.Tensor, scale: torch.Tensor, shift: torch.Tensor | None = None) -> torch.Tensor:
+    """``h -> h * scale + shift`` with point-wise but z-independent ``scale, shift (n, k)``."""
+    out = T * scale[:, None]
+    if shift is not None:
+        out = torch.cat((out[:, :1] + shift[:, None], out[:, 1:]), dim=1)
+    return out
+
+
+def _activation_derivs(act: nn.Module, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Return ``f(x), f'(x), f''(x)`` for the supported smooth activations."""
+    if isinstance(act, nn.Tanh):
+        t = torch.tanh(x)
+        s = 1.0 - t * t
+        return t, s, -2.0 * t * s
+    if isinstance(act, nn.SiLU):
+        sg = torch.sigmoid(x)
+        return x * sg, sg * (1.0 + x * (1.0 - sg)), sg * (1.0 - sg) * (2.0 + x * (1.0 - 2.0 * sg))
+    if isinstance(act, nn.GELU) and act.approximate == "none":
+        cdf = 0.5 * (1.0 + torch.erf(x * 0.7071067811865476))
+        pdf = torch.exp(-0.5 * x * x) * 0.3989422804014327
+        return x * cdf, cdf + x * pdf, pdf * (2.0 - x * x)
+    raise NotImplementedError(f"No Taylor-mode rule for activation {type(act).__name__}")
+
+
+def jet_activation(act: nn.Module, T: torch.Tensor) -> torch.Tensor:
+    """Element-wise activation of a jet: ``d f = f' d h``, ``d dbar f = f' d dbar h + f'' d h (d h)^*``."""
+    v, d, D = jet_unpack(T)
+    if isinstance(act, _SquareAct):
+        f0, f1, f2 = v * v, 2.0 * v, torch.full_like(v, 2.0)
+    else:
+        f0, f1, f2 = _activation_derivs(act, v)
+    outer = d[:, :, None] * d.conj()[:, None, :]  # (n, 3, 3, k)
+    return jet_pack(f0, f1[:, None] * d, f1[:, None, None] * D + f2[:, None, None] * outer)
+
+
+def supports_jets(act: nn.Module) -> bool:
+    """True if :func:`jet_activation` has an exact rule for ``act``."""
+    return isinstance(act, (_SquareAct, nn.Tanh, nn.SiLU)) or (
+        isinstance(act, nn.GELU) and act.approximate == "none"
+    )
+
+
+def gram_feature_jets(
+    s: torch.Tensor,
+    ds: torch.Tensor,
+    tri_i: torch.Tensor,
+    tri_j: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Exact jets of the real Gram features ``s_i conj(s_j) / |s|^2`` of holomorphic sections.
+
+    ``s (..., m)`` complex sections and ``ds (..., m, 3)`` their holomorphic derivatives
+    ``d s_k / d zeta_a``. Returns ``(v (..., F), d (..., 3, F), D (..., 3, 3, F))`` in the feature order of
+    :meth:`SpectralFeatureMap._hermitian_gram_features` (diag, Re off-diag, Im off-diag).
+    """
+    N = (s.real**2 + s.imag**2).sum(dim=-1).clamp(min=1e-30)[..., None, None]  # (..., 1, 1)
+    sb = s.conj()
+    G = s[..., :, None] * sb[..., None, :] / N  # (..., m, m)
+    p = (ds * sb[..., :, None]).sum(dim=-2)  # (..., 3)   p_a = sum_k ds_ka conj(s_k)
+    q = ds.transpose(-1, -2) @ ds.conj()  # (..., 3, 3) q_ab = sum_k ds_ka conj(ds_kb)
+    Nn = N[..., None]  # (..., 1, 1, 1)
+    # dG[a, i, j] = (ds_ia conj(s_j) - G_ij p_a) / N
+    dG = (ds.transpose(-1, -2)[..., :, :, None] * sb[..., None, None, :]) / Nn - G[..., None, :, :] * p[
+        ..., :, None, None
+    ] / Nn
+    # d_a d_bbar G_ij (s holomorphic):
+    dsT = ds.transpose(-1, -2)  # (..., 3, m)  [a, i]
+    t1 = dsT[..., :, None, :, None] * dsT.conj()[..., None, :, None, :]  # ds_ia conj(ds_jb)
+    t2 = dsT[..., :, None, :, None] * sb[..., None, None, None, :] * p.conj()[..., None, :, None, None]
+    t3 = s[..., None, None, :, None] * dsT.conj()[..., None, :, None, :] * p[..., :, None, None, None]
+    t4 = G[..., None, None, :, :] * q[..., :, :, None, None]
+    t5 = G[..., None, None, :, :] * (p[..., :, None] * p.conj()[..., None, :])[..., :, :, None, None]
+    N5 = N[..., None, None]
+    DG = (t1 - t2 / N5 - t3 / N5) / N5 - t4 / N5 + 2.0 * t5 / (N5 * N5)  # (..., 3, 3, m, m)
+
+    m = s.shape[-1]
+    diag = torch.arange(m, device=s.device)
+
+    def _feat(X: torch.Tensor) -> torch.Tensor:
+        # Re G_ij = (G_ij + G_ji) / 2 and Im G_ij = (G_ij - G_ji) / 2i as functions, and d, d dbar are
+        # complex-linear, so the same combinations give the feature derivatives.
+        dg = X[..., diag, diag]
+        if m == 1:
+            return dg
+        Xij, Xji = X[..., tri_i, tri_j], X[..., tri_j, tri_i]
+        return torch.cat((dg, 0.5 * (Xij + Xji), (Xij - Xji) / 2j), dim=-1)
+
+    return _feat(G).real, _feat(dG), _feat(DG)
+
+
+def feature_jets(features: nn.Module, Z: torch.Tensor, J: torch.Tensor) -> torch.Tensor:
+    """Packed feature jets: analytic when ``features`` provides ``jets``, else nested autograd."""
+    jets = getattr(features, "jets", None)
+    return jets(Z, J) if callable(jets) else feature_jets_autograd(features, Z, J)
+
+
+def feature_jets_autograd(features: nn.Module, Z: torch.Tensor, J: torch.Tensor) -> torch.Tensor:
+    """Generic (slow) feature jets by nested autograd over the 6 real local coordinates."""
+    n = Z.shape[0]
+    with torch.enable_grad():
+        u = torch.zeros((n, 6), dtype=Z.real.dtype, device=Z.device, requires_grad=True)
+        x = features(Z + torch.einsum("nma,na->nm", J, torch.complex(u[:, :3], u[:, 3:])))
+        F = x.shape[1]
+        G = torch.zeros(n, 6, F, dtype=x.dtype, device=Z.device)
+        H = torch.zeros(n, 6, 6, F, dtype=x.dtype, device=Z.device)
+        for k in range(F):
+            g = torch.autograd.grad(x[:, k].sum(), u, create_graph=True)[0]
+            G[:, :, k] = g
+            for j in range(6):
+                H[:, :, j, k] = torch.autograd.grad(g[:, j].sum(), u, retain_graph=True, create_graph=True)[0]
+    d = 0.5 * torch.complex(G[:, :3], -G[:, 3:])
+    D = 0.25 * torch.complex(H[:, :3, :3] + H[:, 3:, 3:], H[:, :3, 3:] - H[:, 3:, :3])
+    return jet_pack(x, d, D)
 
 
 # ----------------------------------------------------------------------------
@@ -358,6 +550,8 @@ class PhiNetworkMetric(nn.Module):
             dtype=dtype,
             device=dev,
         )
+        # Taylor-mode d dbar phi (one jet forward pass) instead of 7 nested autograd passes.
+        self.taylor = True
 
     @property
     def device(self) -> torch.device:
@@ -366,6 +560,19 @@ class PhiNetworkMetric(nn.Module):
     @property
     def param_dtype(self) -> torch.dtype:
         return self.mlp.out_proj.weight.dtype
+
+    @property
+    def uses_taylor(self) -> bool:
+        """Whether :meth:`metric_pullback` takes the Taylor-mode (jet) path."""
+        return bool(getattr(self, "taylor", False)) and supports_jets(self.mlp.act)
+
+    def ddbar_phi(self, Z: torch.Tensor, J: torch.Tensor, create_graph: bool = True) -> torch.Tensor:
+        """Pulled-back ``d_a d_bbar phi (n, 3, 3)`` in the working complex dtype."""
+        if not self.uses_taylor:
+            return local_wirtinger_hessian(self.phi, Z, J, create_graph=create_graph)
+        with torch.set_grad_enabled(create_graph and torch.is_grad_enabled()):
+            T = feature_jets(self.features, Z, J).to(self.param_dtype)
+            return jet_unpack(self.mlp.forward_jet(T))[2][..., 0]
 
     def phi(self, Z: torch.Tensor) -> torch.Tensor:
         """Evaluate global scalar Kahler potential correction ``phi_theta(Z)`` of shape ``(n,)``."""
@@ -385,7 +592,7 @@ class PhiNetworkMetric(nn.Module):
         work_complex = torch.complex64 if self.param_dtype == torch.float32 else torch.complex128
         Z_w = Z.to(work_complex)
         J_w = J.to(work_complex)
-        dd_phi = local_wirtinger_hessian(self.phi, Z_w, J_w, create_graph=create_graph)
+        dd_phi = self.ddbar_phi(Z_w, J_w, create_graph=create_graph)
         return g_ref.to(torch.complex128) + dd_phi.to(torch.complex128)
 
 

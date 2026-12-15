@@ -1,6 +1,6 @@
 # calabio
 
-Numerical Calabi-Yau metrics, differential operators, Hermitian-Yang-Mills (HYM) line-bundle metrics, harmonic zero modes, and physical Yukawa couplings on Complete-Intersection Calabi-Yau threefolds (CICYs), organized as a long-term Python library with an exercise-driven QA suite.
+Numerical Calabi-Yau metrics, differential operators, Hermitian-Yang-Mills (HYM) line-bundle metrics, harmonic zero modes, physical Yukawa couplings, amortized moduli-space learning, and phenomenology export on Complete-Intersection Calabi-Yau threefolds (CICYs), organized as a long-term Python library with an exercise-driven QA suite.
 
 ## Repository Layout
 
@@ -11,11 +11,13 @@ calabio/
 │   ├── core/                       # GPU DeviceContext, closed-form 3x3 Hermitian kernels, torch monomials
 │   ├── geometry/                   # General CICYs, free quotients, native smooth ToricCYs, adaptive sampling
 │   ├── io/                         # Provenance-stamped HDF5 point clouds & SafeTensors checkpoints
-│   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric
+│   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric,
+│   │                               #   amortized ConditionalPhiNetworkMetric g(z; t, psi), continuation & stability walls
 │   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
 │   ├── operators/                  # Geometry, scalar/Hodge/bundle Dolbeault Laplacians, GPU LOBPCG, abelian & SU(r) HYM
 │   ├── bundles/                    # VectorBundle (LineBundleSum, TangentBundle, Monad, Extension), cohomology, Yukawas
-│   ├── pipelines/                  # End-to-end metric & physics workflow orchestration
+│   ├── pheno/                      # Flavor observables (hierarchies, CKM/PMNS, J), KK scale, moduli sensitivity, JSON/SLHA2 export
+│   ├── pipelines/                  # End-to-end metric, physics & moduli-scan workflow orchestration
 │   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
 ├── scripts/                        # Thin CLI wrappers matching the original exercise workflows
 ├── data/
@@ -33,14 +35,26 @@ pip install -e ".[dev]"
 
 ## Running the QA Suite & Live Visual QA Graphs
 
-The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow, Phase 5 matrix-free GPU LOBPCG, Weyl's law, $(0,q)$-form Hodge Laplacians, and bundle-valued charged KK towers) and generates **15 live compliance verification graphs** into `figures/qa/`:
+The pytest QA suite in `tests/` verifies every phase (Exercises 0–5, Phase 1 GPU parity & HDF5/SafeTensors I/O, Phase 2 general CICYs, free quotients, smooth toric hypersurfaces, and adaptive importance sampling, Phase 3 neural & hybrid Ricci-flat metrics, Donaldson T-operator init, and independent differential-geometric verification, Phase 4 general holomorphic vector bundles, hybrid line-bundle HYM, and non-abelian $SU(r)$ HYM + generalized Donaldson flow, Phase 5 matrix-free GPU LOBPCG, Weyl's law, $(0,q)$-form Hodge Laplacians, and bundle-valued charged KK towers, Phase 6 automated cohomology, strong-form harmonic solvers and non-abelian Yukawas, Phase 7 amortized moduli-space metrics (FiLM / hypernetwork / concat / cross-attention conditioning, interpolated algebraic base metric), amortized line-bundle HYM, continuation, and phenomenology export) and generates **20 live compliance verification graphs** into `figures/qa/`:
 
 ```bash
-# Run the complete QA suite (89 tests, CPU + CUDA if available)
+# Run the complete QA suite (133 tests, CPU + CUDA if available)
 pytest
 
-# Regenerate only the 15 live visual QA graphs into figures/qa/
+# Regenerate only the 15 core live visual QA graphs into figures/qa/
+# (qa_16 to qa_20 are written by their phase tests)
 python scripts/generate_qa_figures.py
+
+# Phase 7 exit-gate benchmark (amortized tetraquadric slope-zero metric)
+python scripts/benchmark_phase7_amortized.py --samples 60000 --epochs 300 --lbfgs 20 --single-tau
+
+# Hybrid variant: degree-2 algebraic base metric interpolated in tau + network correction
+python scripts/benchmark_phase7_amortized.py --samples 250000 --epochs 100 --lbfgs 20 --lbfgs-points 24000 --reference-k 2 --output data/benchmarks/phase7/amortized_benchmark_hybrid.json
+# (--conditioning film|hyper|concat|attention, --save-model PATH)
+# Degree-3 base (needs ~200k fit points; cached for reuse)
+python scripts/benchmark_phase7_amortized.py --samples 250000 --epochs 100 --lbfgs 20 --lbfgs-points 24000 --reference-k 3 --reference-iters 200 --reference-points 200000 --reference-precision mixed --reference-cache ref_k3.pkl --output data/benchmarks/phase7/amortized_benchmark_hybrid_k3.json
+# Wider 256x4 network (Taylor-mode jets for the ddbar-phi Hessian, chunked fp64 L-BFGS, Adam checkpoint at PATH.adam)
+python scripts/benchmark_phase7_amortized.py --samples 250000 --epochs 100 --lbfgs 20 --lbfgs-points 24000 --lbfgs-chunk 4096 --hidden 256 --depth 4 --reference-k 3 --reference-iters 200 --reference-points 200000 --reference-precision mixed --reference-cache ref_k3.pkl --save-model taylor256.pt --output data/benchmarks/phase7/amortized_benchmark_hybrid_k3_taylor256.json
 ```
 
 Generated live visual QA graphs in `figures/qa/`:
@@ -59,6 +73,11 @@ Generated live visual QA graphs in `figures/qa/`:
 13. `qa_13_phase5_lobpcg_weyl_and_quintic_kk.png` — Fermat Quintic CY scalar KK spectrum ($S_5 \ltimes \mathbb{Z}_5^4$ 20-plet at $40.60$ & 4-plet at $73.10$), matrix-free GPU LOBPCG parity ($1.4\times 10^{-12}$), and 6D Weyl counting law $N(\Lambda) = \frac{1}{384\pi^3}\Lambda^3$.
 14. `qa_14_phase5_hodge_laplacian_t6_and_cp3.png` — Exact $\mathbb{T}^6$ $(0,q)$-form Hodge spectra ($b^{0,q} = (1,3,3,1)$, shell $4\pi^2$ multiplicities $(12,36,36,12)$, Hodge duality $1.42\times 10^{-14}$) and $\mathbb{CP}^3$ $(0,1)$-form $SU(4)$ multiplets ($h^{0,1}=0$, 15-plet $7.92\approx 8$ & 45-plet $15.88\approx 16$).
 15. `qa_15_phase5_bundle_dolbeault_kk_tower.png` — Tetraquadric HYM bundle-valued Dolbeault Laplacian $2\Delta_{\bar\partial, L}$ across $L_1, L_2, L_3$: exact massless chiral zero-mode counts $h^1 = (2,2,4)$ separated by $9\times$–$14\times$ physical KK mass gaps from massive charged KK towers.
+16. `qa_16_toric_moduli_autograd_hym.png` — Simplicial Kreuzer–Skarke toric support, moduli-space metrics, autograd curvature and normalized HYM residuals.
+17. `qa_17_phase6_cohomology_and_harmonic.png` — Automated bundle cohomology parity and strong-form harmonic representative solvers.
+18. `qa_18_phase6_nonabelian_yukawa_budget.png` — Non-abelian Yukawa couplings and their error budget.
+19. `qa_19_phase7_amortized_moduli_metrics.png` — Amortized FiLM-conditioned $\Phi$-network along the tetraquadric slope-zero curve $\tau\in[0.4,2.5]$: training history, zero-shot vs 10-step L-BFGS adapted $\sigma$ at unseen $\tau$, pseudo-arclength continuation and the Kähler-cone wall.
+20. `qa_20_phase7_moduli_scan_and_pheno.png` — Jackknifed $\hat m_{KK}(\tau)$ and $\sigma_i(Y)$ scans with error bands, exact $\tau\leftrightarrow 1/\tau$ symmetry, Dwork quintic large-complex-structure $\zeta(3)\chi$ correction, and CKM/PMNS flavour observables exported as JSON/SLHA GUT boundary conditions.
 
 ## Exercises & CLI Workflows
 

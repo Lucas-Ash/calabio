@@ -527,3 +527,82 @@ def weil_petersson_distance(
         midpoints=mids,
         G_wp_midpoints=G_mids,
     )
+
+
+# ----------------------------------------------------------------------------
+# 4. Large-Complex-Structure (LCS) asymptotics of the Dwork quintic family
+# ----------------------------------------------------------------------------
+
+
+def lcs_kahler_potential_model(
+    y: np.ndarray | float,
+    kappa: float = 5.0,
+    chi: float = -200.0,
+) -> np.ndarray:
+    """Special-geometry LCS prediction ``e^{-K_cs} / |varpi_0|^2 = (4/3) kappa y^3 - zeta(3) chi / (4 pi^3)``.
+
+    Follows from the mirror prepotential ``F = -(kappa/6) t^3 + zeta(3) chi / (2 (2 pi i)^3)``
+    (dropping exponentially small worldsheet-instanton terms ``O(e^{-2 pi y})``), with
+    ``y = Im t`` the mirror-map coordinate.
+    """
+    from scipy.special import zeta
+
+    y_arr = np.asarray(y, dtype=float)
+    return (4.0 / 3.0) * kappa * y_arr**3 - float(zeta(3)) * chi / (4.0 * np.pi**3)
+
+
+def dwork_lcs_asymptotics(
+    psis: Sequence[float],
+    *,
+    n_samples: int = 20000,
+    seed: int = 0,
+) -> dict[str, Any]:
+    """Verify the LCS asymptotics of ``Vol_Omega(psi) = int |Omega_psi|^2`` on the Dwork quintic family.
+
+    For ``p_psi = sum z_i^5 - 5 psi prod z_i`` and large ``|psi|``, the fundamental period is
+    ``varpi_0 ~ 1 / (5 psi)`` and the mirror coordinate is ``y = (5 / 2 pi) log|5 psi|``, so
+    ``F(psi) = |5 psi|^2 Vol_Omega(psi)`` must approach ``C [(20/3) y^3 + 200 zeta(3) / (4 pi^3)]``
+    up to one unknown normalization ``C``. Samples each ``psi`` with common random numbers and fits
+    ``C`` by weighted least squares for (a) the full special-geometry model including the
+    ``alpha'^3`` ``zeta(3) chi`` correction and (b) a pure ``y^3`` law, returning both ``chi^2``.
+    """
+    from calabio.geometry.catalog import fermat_quintic
+
+    ps = np.asarray(psis, dtype=float)
+    vols, errs, ess = [], [], []
+    for psi in ps:
+        pts = make_points(fermat_quintic(float(psi)), "auto", n_samples, np.random.default_rng(seed))
+        integrand = 1.0 / (pts["dpb2"] * pts["Drho"])
+        vols.append(float(np.mean(integrand)))
+        errs.append(float(np.std(integrand, ddof=1) / np.sqrt(len(integrand))))
+        ess.append(float(pts["ess"]))
+    V = np.asarray(vols)
+    Ve = np.asarray(errs)
+    y = 5.0 / (2.0 * np.pi) * np.log(5.0 * ps)
+    F = (5.0 * ps) ** 2 * V
+    Fe = (5.0 * ps) ** 2 * Ve
+
+    def _fit(model: np.ndarray) -> tuple[float, float, np.ndarray]:
+        C = float(np.sum(F * model / Fe**2) / np.sum(model**2 / Fe**2))
+        resid = (F - C * model) / Fe
+        return C, float(np.sum(resid**2)), F / (C * model)
+
+    full = lcs_kahler_potential_model(y)
+    C_full, chi2_full, ratio_full = _fit(full)
+    C_pure, chi2_pure, ratio_pure = _fit((20.0 / 3.0) * y**3)
+    return dict(
+        psi=ps,
+        y=y,
+        vol_omega=V,
+        vol_omega_err=Ve,
+        ess=np.asarray(ess),
+        F=F,
+        F_err=Fe,
+        C_full=C_full,
+        chi2_full=chi2_full,
+        ratio_full=ratio_full,
+        C_pure_cubic=C_pure,
+        chi2_pure_cubic=chi2_pure,
+        ratio_pure_cubic=ratio_pure,
+        dof=len(ps) - 1,
+    )

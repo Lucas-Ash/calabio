@@ -1,0 +1,453 @@
+{
+ "description": "Phase 7 accuracy-gate experiments on the tetraquadric slope-zero curve (SymTetraquadric(seed=3)). Values transcribed from experiment logs; amortized benchmark curves are read from the amortized_benchmark*.json files.",
+ "gate": {
+  "zero_shot": 0.02,
+  "adapted": 0.005
+ },
+ "single_tau_levers": {
+  "tau": 1.0,
+  "note": "Held-out MA sigma at tau=1 (L1). Network runs: 128x4 square-activation phi-network.",
+  "entries": [
+   {
+    "label": "Fubini-Study (no network)",
+    "sigma": 0.4777,
+    "group": "base"
+   },
+   {
+    "label": "Degree-2 algebraic base alone (\u03c4 = 1.16)",
+    "sigma": 0.082,
+    "group": "base"
+   },
+   {
+    "label": "Degree-3 algebraic base alone",
+    "sigma": 0.031,
+    "group": "base"
+   },
+   {
+    "label": "FS base + network (120k pts, 171 epochs)",
+    "sigma": 0.0323,
+    "group": "network"
+   },
+   {
+    "label": "k=2 base + network (300k pts)",
+    "sigma": 0.023,
+    "group": "network"
+   },
+   {
+    "label": "k=3 base + network, degree-1 features",
+    "sigma": 0.02195,
+    "group": "features"
+   },
+   {
+    "label": "+ normal-bundle features",
+    "sigma": 0.02172,
+    "group": "features"
+   },
+   {
+    "label": "+ degree-2 Gram features",
+    "sigma": 0.02157,
+    "group": "features"
+   },
+   {
+    "label": "+ both",
+    "sigma": 0.02128,
+    "group": "features"
+   },
+   {
+    "label": "Taylor-mode AdamW 128\u00d74 (51k params)",
+    "sigma": 0.02013,
+    "group": "taylor"
+   },
+   {
+    "label": "K-FAC 128\u00d74 (51k params)",
+    "sigma": 0.02141,
+    "group": "kfac"
+   },
+   {
+    "label": "Taylor-mode AdamW 256\u00d74 (201k params)",
+    "sigma": 0.0172,
+    "group": "taylor"
+   },
+   {
+    "label": "K-FAC 256\u00d74 (201k params)",
+    "sigma": 0.01887,
+    "group": "kfac"
+   },
+   {
+    "label": "Taylor-mode AdamW 512\u00d74 (797k params)",
+    "sigma": 0.01674,
+    "group": "taylor"
+   }
+  ],
+  "feature_runs": {
+   "points": 200000,
+   "adam_epochs": 60,
+   "time_s": {
+    "base": 196,
+    "normal": 1730,
+    "deg2": 390,
+    "normal+deg2": 1971
+   },
+   "in_dim": {
+    "base": 16,
+    "normal": 21,
+    "deg2": 52,
+    "normal+deg2": 57
+   }
+  }
+ },
+ "gauss_newton": {
+  "note": "Dense Levenberg-Marquardt on a 23,265-parameter amortized FiLM network (64x3) after 40 Adam epochs, k=3 base; max held-out sigma over the six unseen tau.",
+  "fixed_subset": {
+   "iters": [
+    0,
+    5,
+    10
+   ],
+   "max_unseen_sigma": [
+    0.0738,
+    0.0734,
+    0.0722
+   ],
+   "train_loss": [
+    0.002048,
+    0.001852,
+    0.001768
+   ],
+   "time_s": [
+    0,
+    258,
+    483
+   ]
+  },
+  "irls_fixed_subset": {
+   "iters": [
+    0,
+    5
+   ],
+   "max_unseen_sigma": [
+    0.0738,
+    0.0765
+   ]
+  },
+  "stochastic_subsets": {
+   "iters": [
+    0,
+    5
+   ],
+   "max_unseen_sigma": [
+    0.0738,
+    0.0765
+   ]
+  },
+  "adam_same_budget_reference": {
+   "epochs": [
+    6,
+    12,
+    18,
+    24,
+    30,
+    36,
+    40
+   ],
+   "sigma_mean": [
+    0.0785,
+    0.0727,
+    0.0702,
+    0.0686,
+    0.0678,
+    0.0674,
+    0.0673
+   ]
+  }
+ },
+ "kfac": {
+  "note": "Single tau=1, k=3 base (sigma 0.0310 at step 0), 200k train / 10k held-out points, Taylor-mode forward (scripts/experiment_phase7_kfac.py), 600 s budget each. AdamW: lr 3e-3 cosine to 5% over the budget, batch 4096. K-FAC: expand factors, EMA 0.95, inverses every 5 steps, greedy factor damping, exact-GGN rescaling + momentum, batch 8192.",
+  "tiny_network_check": {
+   "n_params": 833,
+   "fraction_of_exact_GN_model_reduction": {
+    "kfac_expand": 0.22,
+    "kfac_reduce": 0.23,
+    "block_diag_exact_GN": 0.56,
+    "gradient_descent": 0.027
+   }
+  },
+  "runs": [
+   {
+    "optimizer": "adam",
+    "variant": "adam",
+    "hidden": 128,
+    "depth": 4,
+    "batch": 4096,
+    "steps": 12687,
+    "time_s": [
+     0,
+     30,
+     60,
+     90,
+     120,
+     150,
+     180,
+     210,
+     240,
+     270,
+     300,
+     330,
+     360,
+     390,
+     420,
+     450,
+     480,
+     510,
+     540,
+     570,
+     600
+    ],
+    "sigma": [
+     0.031,
+     0.02562,
+     0.02387,
+     0.02294,
+     0.0223,
+     0.02205,
+     0.02173,
+     0.02158,
+     0.02122,
+     0.02112,
+     0.02081,
+     0.02076,
+     0.02054,
+     0.02054,
+     0.02039,
+     0.02031,
+     0.02026,
+     0.02016,
+     0.02016,
+     0.0201,
+     0.02013
+    ],
+    "n_params": 51841
+   },
+   {
+    "optimizer": "kfac",
+    "variant": "kfac-expand",
+    "hidden": 128,
+    "depth": 4,
+    "batch": 8192,
+    "steps": 1487,
+    "time_s": [
+     0,
+     30,
+     60,
+     90,
+     120,
+     150,
+     180,
+     210,
+     240,
+     270,
+     300,
+     330,
+     360,
+     390,
+     421,
+     450,
+     480,
+     510,
+     540,
+     570,
+     600
+    ],
+    "sigma": [
+     0.031,
+     0.03012,
+     0.02634,
+     0.02467,
+     0.02366,
+     0.0231,
+     0.02288,
+     0.02257,
+     0.02227,
+     0.02232,
+     0.02204,
+     0.02196,
+     0.02194,
+     0.02183,
+     0.02161,
+     0.02162,
+     0.02164,
+     0.0214,
+     0.02152,
+     0.02151,
+     0.02141
+    ],
+    "n_params": 51841
+   },
+   {
+    "optimizer": "adam",
+    "variant": "adam",
+    "hidden": 256,
+    "depth": 4,
+    "batch": 4096,
+    "steps": 5997,
+    "time_s": [
+     0,
+     30,
+     60,
+     90,
+     120,
+     150,
+     180,
+     210,
+     240,
+     270,
+     300,
+     330,
+     360,
+     390,
+     420,
+     450,
+     480,
+     510,
+     540,
+     570,
+     600
+    ],
+    "sigma": [
+     0.031,
+     0.02643,
+     0.02413,
+     0.02282,
+     0.02169,
+     0.02113,
+     0.02049,
+     0.02002,
+     0.01963,
+     0.0191,
+     0.01866,
+     0.01839,
+     0.01806,
+     0.01794,
+     0.01776,
+     0.01755,
+     0.01742,
+     0.01734,
+     0.01727,
+     0.01722,
+     0.0172
+    ],
+    "n_params": 201985
+   },
+   {
+    "optimizer": "kfac",
+    "variant": "kfac-expand",
+    "hidden": 256,
+    "depth": 4,
+    "batch": 8192,
+    "steps": 646,
+    "time_s": [
+     0,
+     31,
+     61,
+     91,
+     121,
+     151,
+     181,
+     211,
+     241,
+     271,
+     301,
+     331,
+     360,
+     390,
+     420,
+     451,
+     480,
+     511,
+     540,
+     571,
+     601
+    ],
+    "sigma": [
+     0.031,
+     0.0311,
+     0.03076,
+     0.02903,
+     0.02756,
+     0.02574,
+     0.02424,
+     0.02311,
+     0.02232,
+     0.02162,
+     0.02109,
+     0.02077,
+     0.02041,
+     0.02011,
+     0.01989,
+     0.01967,
+     0.01947,
+     0.01939,
+     0.01921,
+     0.01912,
+     0.01887
+    ],
+    "n_params": 201985
+   },
+   {
+    "optimizer": "adam",
+    "variant": "adam",
+    "hidden": 512,
+    "depth": 4,
+    "batch": 4096,
+    "steps": 2791,
+    "time_s": [
+     0,
+     31,
+     61,
+     91,
+     121,
+     151,
+     180,
+     211,
+     241,
+     271,
+     300,
+     331,
+     361,
+     390,
+     421,
+     451,
+     481,
+     511,
+     540,
+     571,
+     601
+    ],
+    "sigma": [
+     0.031,
+     0.02796,
+     0.02642,
+     0.02506,
+     0.02408,
+     0.02327,
+     0.02228,
+     0.02163,
+     0.02088,
+     0.02022,
+     0.01976,
+     0.01901,
+     0.01861,
+     0.01808,
+     0.01774,
+     0.01759,
+     0.01715,
+     0.01698,
+     0.01684,
+     0.01681,
+     0.01674
+    ],
+    "n_params": 797185
+   }
+  ]
+ }
+}

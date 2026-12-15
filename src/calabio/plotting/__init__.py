@@ -23,6 +23,7 @@ from .qa_figures import (
     plot_qa_ricci_flat_and_hym_live,
     plot_qa_toric_hypersurfaces,
 )
+from .qa_phase7 import plot_qa_phase7_amortized_moduli, plot_qa_phase7_pheno_scan
 
 __all__ = [
     "generate_all_figures",
@@ -41,6 +42,8 @@ __all__ = [
     "plot_qa_phase5_bundle_dolbeault_kk",
     "plot_qa_phase5_hodge_t6_and_cp3",
     "plot_qa_phase5_lobpcg_weyl_quintic",
+    "plot_qa_phase7_amortized_moduli",
+    "plot_qa_phase7_pheno_scan",
     "plot_qa_quotients_and_wilson_lines",
     "plot_qa_ricci_flat_and_hym_live",
     "plot_qa_toric_hypersurfaces",

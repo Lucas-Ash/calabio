@@ -1,0 +1,89 @@
+{
+ "schema": "calabio.gut_boundary_conditions/1.0",
+ "created": "2026-12-09T17:10:25Z",
+ "scale_gev": 2e+16,
+ "yukawas": {
+  "Yu": {
+   "re": [
+    [
+     -0.008757731394036536,
+     0.03035011671886828
+    ],
+    [
+     0.028734419494331635,
+     -0.03661502618300503
+    ]
+   ],
+   "im": [
+    [
+     -0.8897577628497289,
+     -0.24227818589923386
+    ],
+    [
+     0.02895578500313273,
+     -0.04090482049443334
+    ]
+   ]
+  },
+  "Yd": {
+   "re": [
+    [
+     -0.0243654264525727,
+     0.005251197075983258
+    ],
+    [
+     0.0084815396713864,
+     -0.022466414874901697
+    ]
+   ],
+   "im": [
+    [
+     0.017928711350151526,
+     0.010031372367709658
+    ],
+    [
+     -0.8935960214159508,
+     -0.2976664110698306
+    ]
+   ]
+  }
+ },
+ "yukawa_errors": {},
+ "gauge": {
+  "alpha_gut": 0.04,
+  "g1": 0.5491747397182614,
+  "g2": 0.7089815403622064,
+  "g3": 0.7089815403622064
+ },
+ "kk_thresholds": [
+  {
+   "mass_gev": 9.735662592176987e+16,
+   "multiplicity": 1,
+   "label": "scalar KK level 1"
+  },
+  {
+   "mass_gev": 9.867385323060914e+16,
+   "multiplicity": 1,
+   "label": "scalar KK level 2"
+  },
+  {
+   "mass_gev": 9.969990173742219e+16,
+   "multiplicity": 1,
+   "label": "scalar KK level 3"
+  },
+  {
+   "mass_gev": 1.0660445180240714e+17,
+   "multiplicity": 1,
+   "label": "scalar KK level 4"
+  }
+ ],
+ "moduli": {
+  "tau": 1.0
+ },
+ "metadata": {
+  "manifold": "SymTetraquadric(seed=3)",
+  "bundle": "O(0,0,-2,1)+O(1,-2,0,0)+O(-1,2,2,-1)",
+  "metric": "amortized ConditionalPhiNetworkMetric (zero-shot)",
+  "convention": "M_c = Vol^{-1/6} := M_GUT; toy Higgs directions v_u, v_d"
+ }
+}

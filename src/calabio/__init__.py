@@ -74,7 +74,23 @@ from .io import (
     save_point_cloud,
 )
 from .metrics import (
+    AmortizedMetricDataset,
     Ansatz,
+    ConditionalPhiNetworkMetric,
+    ModuliFamily,
+    adapt_to_moduli,
+    amortized_diagnostics,
+    continuation_scan,
+    dwork_lcs_asymptotics,
+    export_amortized_metric,
+    kahler_cone_family,
+    locate_stability_walls,
+    make_conditional_model,
+    pseudo_arclength,
+    slope_zero_family,
+    track_slope_zero_locus,
+    train_amortized_metric,
+    transport_point_cloud,
     DirectMetric,
     HybridMetric,
     MetricDataset,
@@ -123,17 +139,40 @@ from .operators import (
     weyl_diagnostics,
     weyl_law_count,
 )
+from .pheno import GUTBoundaryConditions, flavor_observables, kk_mass_scale, mixing_angles
 from .pipelines import (
     run_cicy_moduli_scan,
     run_hym_convergence,
+    run_moduli_scan,
     run_physics_point,
     run_tetraquadric_metrics,
 )
 from .plotting import generate_all_figures
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
+    "AmortizedMetricDataset",
+    "ConditionalPhiNetworkMetric",
+    "GUTBoundaryConditions",
+    "ModuliFamily",
+    "adapt_to_moduli",
+    "amortized_diagnostics",
+    "continuation_scan",
+    "dwork_lcs_asymptotics",
+    "export_amortized_metric",
+    "flavor_observables",
+    "kahler_cone_family",
+    "kk_mass_scale",
+    "locate_stability_walls",
+    "make_conditional_model",
+    "mixing_angles",
+    "pseudo_arclength",
+    "run_moduli_scan",
+    "slope_zero_family",
+    "track_slope_zero_locus",
+    "train_amortized_metric",
+    "transport_point_cloud",
     "Ansatz",
     "BundleForm01Basis",
     "CICY",
