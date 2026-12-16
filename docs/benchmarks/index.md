@@ -28,6 +28,7 @@ regressed, so both can be used directly as CI steps.
 | `cicy_topology_catalog` | χ of 12 CICYs | CICY list |
 | `cicy_mc_volumes` | MC volume equals $\kappa(t)$ within its statistical error (quintic, bicubic, tetraquadric, Schoen) | exact |
 | `toric_p11222_topology_and_volume` | $\chi=-168$, $\kappa(1,1)=20$, MC volume | exact |
+| `toric_p11226_orbifold_volume` | non-unimodular $\mathbb{P}_{11226}[12]$: $\chi=-252$, $J_1^3=4$, $J_1^2J_2=2$, exact line roots on a $\mathbb{Z}_3$ orbifold chart, MC volume equals $\kappa(t)$ within batch errors | Candelas–Font–Katz–Morrison 1994 |
 | `fermat_quintic_fs_sigma` | σ and $\log_{10}E$ of the Fubini–Study metric | Headrick–Nassar 2013 |
 | `dwork_fs_energy_sweep` | Fubini–Study $\log_{10}E$ at ψ = 0.4, 0.8, 1.2 | Headrick–Nassar 2013, Fig. 7 |
 | `fermat_quintic_optimal_algebraic_k2` | optimal $k=2$ σ = 0.0543 (within 8%) | Headrick–Nassar 2013 |
@@ -35,7 +36,7 @@ regressed, so both can be used directly as CI steps.
 | `dwork_lcs_zeta3_correction` | the $\zeta(3)\chi$ term is resolved: the full model fits and a pure $y^3$ model is rejected | Candelas et al. 1991 |
 | `pdg_mixing_conventions` | PDG angles, δ and $J$ are invariant under random rephasings | exact |
 
-Quick mode (`--quick`) runs all 14 in about 100 s on a 4-core CPU. Every pull request runs it
+Quick mode (`--quick`) runs all 15 in about 100 s on a 4-core CPU. Every pull request runs it
 and compares the result with `data/benchmarks/baselines/tier0_cpu_quick.json`.
 
 ## Tier 1: literature reproductions (GPU)

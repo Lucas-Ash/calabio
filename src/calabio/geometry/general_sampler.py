@@ -8,7 +8,8 @@ For any CICY ``X = {p_1 = ... = p_K = 0}`` in ``P^{n_1} x ... x P^{n_F}``:
      ``sum_f m_f = K``) yields exactly ``D_e`` isolated points with exact density
      ``rho_e = (1 / D_e) wedge_f omega_{FS,f}^{e_f} |_X``.
   3. Solves the restricted polynomial system on ``L`` using:
-       * Exact vectorized FFT + companion matrix when ``K = 1`` (all hypersurfaces),
+       * Exact vectorized FFT + companion matrix, refined by Aberth iterations along each
+         line, when ``K = 1`` (all hypersurfaces),
        * Exact multi-homogeneous total-degree homotopy continuation (Morgan-Sommese
          gamma trick + RK4 predictor + projected Newton corrector) for arbitrary ``K >= 2``
          with ZERO wasted paths (exact start count = ``D_e``!).
@@ -21,7 +22,7 @@ from typing import Sequence
 import numpy as np
 
 from .cicy import CICY
-from .monomials import eval_monomials
+from .line_roots import line_point, line_roots
 
 
 def _gauss(rng: np.random.Generator, *shape: int) -> np.ndarray:
@@ -84,19 +85,7 @@ def _line_roots_embedded(
     deg: int,
 ) -> np.ndarray:
     """Exact roots ``s (n, deg)`` of ``p_0`` along ``Z[block] = u0 + s * u1``."""
-    m = deg + 1
-    om = np.exp(2j * np.pi * np.arange(m) / m)
-    vals = []
-    for w in om:
-        Z = Z0.copy()
-        Z[:, block] = u0 + w * u1
-        vals.append(eval_monomials(Z, cy.E[0]) @ cy.c[0])
-    co = np.fft.fft(np.stack(vals, 1), axis=1) / m
-    mon = co[:, :deg] / co[:, deg : deg + 1]
-    C = np.zeros((len(Z0), deg, deg), complex)
-    C[:, 1:, : deg - 1] = np.eye(deg - 1)
-    C[:, :, deg - 1] = -mon
-    return np.linalg.eigvals(C)
+    return line_roots(cy.E[0], cy.c[0], Z0, block, u0, u1, deg)
 
 
 def _solve_k1_slice(
@@ -122,9 +111,7 @@ def _solve_k1_slice(
     s = _line_roots_embedded(cy, Z0, cy.blocks[f_free], u0, u1, deg)
     pts = []
     for r in range(deg):
-        Z = Z0.copy()
-        Z[:, cy.blocks[f_free]] = u0 + s[:, r : r + 1] * u1
-        pts.append(Z)
+        pts.append(line_point(Z0, cy.blocks[f_free], u0, u1, s[:, r]))
     return np.concatenate(pts, axis=0)
 
 

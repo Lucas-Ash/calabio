@@ -380,7 +380,7 @@ $$\nu_{\text{harm}} = \nu_0 + \bar\partial_V s, \qquad s = \arg\min_{s \in \Gamm
 ### Phase 8 Status *(Infrastructure delivered in `v0.9.0`; v1.0 exit gate open)*
 - [x] **Tiered tests.** Default (Tier 0, CPU): 114 tests in about 1.5 min. `slow`: CPU-correct but long. `gpu`: thresholds calibrated for CUDA budgets, skipped without CUDA. Tests no longer overwrite the committed QA figures.
 - [x] **Benchmark suite** `calabio.benchmarks` / `calabio-bench`.
-  - 14 Tier-0 exact-result benchmarks: all pass on CPU, about 5 min, or 97 s with `--quick`.
+  - 15 Tier-0 exact-result benchmarks, including the non-unimodular Kreuzer–Skarke model P₁₁₂₂₆[12] (`toric_p11226_orbifold_volume`): all pass on CPU in about 4.5 min, or about 100 s with `--quick`.
   - 4 Tier-1 GPU literature reproductions: Fermat quintic Φ-net vs cymetric/CYJAX with χ_GB; KK 20-plet vs Braun et al.; Headrick–Nassar optimal k=3; cymyc P5[3,3] mirror.
   - Typed checks with statistical errors, regression directions, a versioned results schema, run-to-run comparison, an HTML/Markdown dashboard, and stored CPU baselines.
 - [x] **Cross-toolkit interop.** Portable point sets (`calabio.pointset/1.0`) and the cymetric `dataset.npz` layout, round-trip tested. *Not yet tested against a live cymetric/cyjax install.*

@@ -16,7 +16,7 @@ import numpy as np
 from calabio.metrics.estimators import sigma_energy_with_errors
 
 from .core import BenchContext, Check, register
-from .references import CICY_EULER, EXACT, HN_FS_LOG10_E, HN_OPTIMAL_SIGMA
+from .references import CFKM_P11226, CICY_EULER, EXACT, HN_FS_LOG10_E, HN_OPTIMAL_SIGMA
 
 
 def _rng(ctx: BenchContext, offset: int = 0) -> np.random.Generator:
@@ -236,6 +236,65 @@ def toric_p11222_topology_and_volume(ctx: BenchContext) -> dict[str, Any]:
         "chi": int(tcy.euler_characteristic()),
         "kappa_11": float(tcy.kappa(t)),
         "vol_ratio": float(np.mean(integrand) / tcy.kappa(t)),
+    }
+
+
+@register(
+    "toric_p11226_orbifold_volume",
+    tier=0,
+    description=(
+        "Non-unimodular Kreuzer-Skarke P_11226[12] (h11 = 2, Z3 orbifold cones): chi = -252, "
+        "intersection ring, exact line roots on the degree-18 orbifold chart, and the GLSM "
+        "Monte Carlo volume vs kappa(t) with batch errors."
+    ),
+    checks=[
+        Check("chi", -252, "eq", source=CFKM_P11226),
+        Check("kappa_111", 4, "eq", source=CFKM_P11226),
+        Check("kappa_112", 2, "eq", source=CFKM_P11226),
+        Check("kappa_122", 0, "eq", source=CFKM_P11226),
+        Check("kappa_222", 0, "eq", source=CFKM_P11226),
+        Check("max_cone_multiplicity", 3, "eq", source=EXACT),
+        Check("line_root_dist_max", 1e-8, "le", source=EXACT),
+        Check("vol_ratio", 1.0, "sigma", 4.0, EXACT, err_metric="vol_ratio_err", ref_err=0.005),
+    ],
+    regression={"vol_ratio_err": ("lower", 1.0)},
+    tags=("exact", "toric", "sampling"),
+)
+def toric_p11226_orbifold_volume(ctx: BenchContext) -> dict[str, Any]:
+    from calabio.geometry import make_toric_points, pullback, toric_p11226
+    from calabio.geometry.toric import _sample_cone_lines
+
+    tcy = toric_p11226(seed=1)
+    t = tcy.interior_kahler_point()
+    kappa = tcy.kappa(t)
+    K = tcy.intersection_tensor()
+
+    # Unpolished line roots on a degree-18 Z3 orbifold chart must lie on X (the pre-0.9.1
+    # companion-matrix roots were off by up to ~1e-3 here, biasing the volume by ~8%).
+    c_orb = max(range(len(tcy.cones)), key=lambda c: (tcy.cone_multiplicities[c], tcy.cone_degrees[c]))
+    Z_raw = _sample_cone_lines(tcy, c_orb, ctx.size(40, 15), _rng(ctx, 99))
+    Z_n, _ = tcy.normalize(Z_raw)
+    P, dP = tcy.eval(Z_n, deriv=True)
+    root_dist = np.abs(P[:, 0]) / np.linalg.norm(dP[:, 0, :], axis=1)
+
+    # Roots on one CP^4 line are correlated: the error bar comes from independent batches.
+    n_batches = ctx.size(8, 6)
+    batch_means = []
+    for b in range(n_batches):
+        pts = make_toric_points(tcy, ctx.size(300, 100), _rng(ctx, b))
+        g = pullback(tcy.glsm_G(pts["Z"], t), pts["J"])
+        batch_means.append(float(np.mean(np.real(np.linalg.det(g)) / pts["Drho"])) / kappa)
+    bm = np.asarray(batch_means)
+    return {
+        "chi": int(tcy.euler_characteristic()),
+        "kappa_111": int(K[0, 0, 0]),
+        "kappa_112": int(K[0, 0, 1]),
+        "kappa_122": int(K[0, 1, 1]),
+        "kappa_222": int(K[1, 1, 1]),
+        "max_cone_multiplicity": int(max(tcy.cone_multiplicities)),
+        "line_root_dist_max": float(root_dist.max()),
+        "vol_ratio": float(bm.mean()),
+        "vol_ratio_err": float(bm.std(ddof=1) / np.sqrt(len(bm))),
     }
 
 

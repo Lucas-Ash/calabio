@@ -7,7 +7,7 @@ import numpy as np
 
 from .cicy import CICY, ProjectiveSpace3, mixed_discriminant, pullback
 from .general_sampler import sample_general_cicy
-from .monomials import eval_monomials
+from .line_roots import line_point, line_roots
 
 
 def _gauss(rng: np.random.Generator, *shape: int) -> np.ndarray:
@@ -24,19 +24,8 @@ def _line_roots(
     deg: int,
 ) -> np.ndarray:
     """Roots ``s`` of ``p_eq(Z)`` with ``Z = Z0`` except ``Z[block] = a + s b`` (degree ``deg``)."""
-    m = deg + 1
-    om = np.exp(2j * np.pi * np.arange(m) / m)
-    vals = []
-    for w in om:
-        Z = Z0.copy()
-        Z[:, block] = a + w * b
-        vals.append(eval_monomials(Z, cy.E[eq]) @ cy.c[eq])
-    co = np.fft.fft(np.stack(vals, 1), axis=1) / m  # co[:, j] * s^j
-    mon = co[:, :deg] / co[:, deg : deg + 1]
-    C = np.zeros((len(Z0), deg, deg), complex)
-    C[:, 1:, : deg - 1] = np.eye(deg - 1)
-    C[:, :, deg - 1] = -mon
-    return np.linalg.eigvals(C)  # (n, deg)
+    # FFT + companion eigenvalues, refined by Aberth iterations along each line
+    return line_roots(cy.E[eq], cy.c[eq], Z0, block, a, b, deg)  # (n, deg)
 
 
 def sample_schoen(
@@ -58,9 +47,8 @@ def sample_schoen(
     pts = []
     for i in range(3):
         for j in range(3):
-            Z = Z0.copy()
-            Z[:, bx] = ax + sx[:, i : i + 1] * vx
-            Z[:, by] = ay + sy[:, j : j + 1] * vy
+            Z = line_point(Z0, bx, ax, vx, sx[:, i])
+            Z = line_point(Z, by, ay, vy, sy[:, j])
             pts.append(Z)
     return np.concatenate(pts), np.array([1, 1, 1])
 
@@ -81,8 +69,7 @@ def sample_tian_yau(
     sx = _line_roots(cy, 0, Z0, bx, ax, vx, 3)
     pts = []
     for i in range(3):
-        Z1 = Z0.copy()
-        Z1[:, bx] = ax + sx[:, i : i + 1] * vx
+        Z1 = line_point(Z0, bx, ax, vx, sx[:, i])
         _, dP = cy.eval(Z1)
         h = dP[:, 2, by]  # p3 is linear in y: p3 = h . y
         Mt = np.stack([h, nP], 1)  # (n, 2, 4)
@@ -91,9 +78,7 @@ def sample_tian_yau(
         u, v = null[:, 0], null[:, 1]
         sy = _line_roots(cy, 1, Z1, by, u, v, 3)
         for j in range(3):
-            Z = Z1.copy()
-            Z[:, by] = u + sy[:, j : j + 1] * v
-            pts.append(Z)
+            pts.append(line_point(Z1, by, u, v, sy[:, j]))
     return np.concatenate(pts), np.array([2, 1])
 
 
@@ -115,9 +100,7 @@ def sample_tetraquadric(
         a, v = _gauss(rng, int(sel.sum()), 2), _gauss(rng, int(sel.sum()), 2)
         s = _line_roots(cy, 0, Zf, blk, a, v, 2)
         for r in range(2):
-            Z = Zf.copy()
-            Z[:, blk] = a + s[:, r : r + 1] * v
-            pts[r].append(Z)
+            pts[r].append(line_point(Zf, blk, a, v, s[:, r]))
     Z = np.concatenate(pts[0] + pts[1])
     mix = [
         (0.25, np.array([1 if g != f else 0 for g in range(4)]))

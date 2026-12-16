@@ -28,6 +28,7 @@ CYMYC = "Berglund et al. (2024), cymyc, arXiv:2410.19728 (Table 1, P5[3,3] mirro
 BERGLUND = "Berglund et al. (2022), arXiv:2211.09801, Table 7"
 BBDO = "Braun, Brelidze, Douglas & Ovrut (2008), arXiv:0805.3689, Table 2"
 EXACT = "exact (analytic)"
+CFKM_P11226 = "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)"
 
 #: Headrick-Nassar optimal algebraic sigma on the Fermat quintic, by degree k (symmetry-reduced).
 HN_OPTIMAL_SIGMA: dict[int, Reference] = {

@@ -3,20 +3,20 @@
   "device": "cpu",
   "quick": false,
   "seed": 0,
-  "total_wall_time_s": 299.425,
+  "total_wall_time_s": 261.464,
   "summary": {
-    "pass": 14,
+    "pass": 15,
     "fail": 0,
     "error": 0,
     "skipped": 0
   },
   "provenance": {
     "schema_version": "1.0",
-    "calabio_version": "0.8.0",
-    "git_commit": "975b3b917e7c7d06bda56d63505addbf3a03e8f3",
-    "timestamp_utc": "2026-12-15T17:56:46.465851+00:00",
+    "calabio_version": "0.9.0",
+    "git_commit": "cbf6f4a870436e60b60ceda6e6295d9d03c7f73c",
+    "timestamp_utc": "2026-12-16T01:34:43.515489+00:00",
     "python_version": "3.13.18",
-    "platform": "Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39",
+    "platform": "Linux-6.18.44-fc-v2641-x86_64-with-glibc2.39",
     "numpy_version": "2.5.3",
     "torch_version": "2.15.0+cu132",
     "torch_cuda_version": "13.2",
@@ -35,8 +35,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 3.721,
-      "peak_cpu_rss_mb": 876.9,
+      "wall_time_s": 3.045,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "n_points": 30000,
@@ -127,8 +127,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 0.154,
-      "peak_cpu_rss_mb": 876.9,
+      "wall_time_s": 0.182,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "b00": 1,
@@ -234,7 +234,7 @@
       "quick": false,
       "status": "pass",
       "wall_time_s": 0.586,
-      "peak_cpu_rss_mb": 876.9,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "converged": 1,
@@ -282,7 +282,7 @@
       "quick": false,
       "status": "pass",
       "wall_time_s": 0.0,
-      "peak_cpu_rss_mb": 876.9,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "n_exact": 1576963521.0,
@@ -315,7 +315,7 @@
       "quick": false,
       "status": "pass",
       "wall_time_s": 0.021,
-      "peak_cpu_rss_mb": 876.9,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "ricci_scalar_mean": 11.999999995604966,
@@ -381,8 +381,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 0.018,
-      "peak_cpu_rss_mb": 876.9,
+      "wall_time_s": 0.02,
+      "peak_cpu_rss_mb": 875.2,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "chi_quintic": -200,
@@ -544,19 +544,19 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 75.073,
-      "peak_cpu_rss_mb": 1515.0,
+      "wall_time_s": 49.266,
+      "peak_cpu_rss_mb": 1551.1,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "vol_ratio_quintic": 1.0,
-        "vol_ratio_err_quintic": 6.518261062028825e-18,
-        "ess_quintic": 0.6982016618575974,
+        "vol_ratio_err_quintic": 6.550797246254819e-18,
+        "ess_quintic": 0.6982016618575971,
         "vol_ratio_bicubic": 1.0,
-        "vol_ratio_err_bicubic": 5.782109985835447e-18,
-        "ess_bicubic": 0.6787112378905512,
+        "vol_ratio_err_bicubic": 5.773751742973315e-18,
+        "ess_bicubic": 0.6787112378905518,
         "vol_ratio_tetraquadric": 1.0,
-        "vol_ratio_err_tetraquadric": 2.2187335810937858e-18,
-        "ess_tetraquadric": 0.7843586844635684,
+        "vol_ratio_err_tetraquadric": 2.1949931701346416e-18,
+        "ess_tetraquadric": 0.7843586844635685,
         "vol_ratio_schoen": 1.0005507985116637,
         "vol_ratio_err_schoen": 0.001045965363161255,
         "ess_schoen": 0.5424321650835303
@@ -640,13 +640,13 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 18.632,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 16.331,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "chi": -168,
         "kappa_11": 20.0,
-        "vol_ratio": 1.0030539196537256
+        "vol_ratio": 1.0024425916515987
       },
       "checks": [
         {
@@ -677,13 +677,136 @@
           "target": 1.0,
           "tol": 0.05,
           "source": "exact (analytic)",
-          "value": 1.0030539196537256,
+          "value": 1.0024425916515987,
           "passed": true,
-          "deviation": 0.0030539196537255897,
+          "deviation": 0.002442591651598658,
           "bound": 0.05
         }
       ],
       "regression": {}
+    },
+    {
+      "name": "toric_p11226_orbifold_volume",
+      "tier": 0,
+      "description": "Non-unimodular Kreuzer-Skarke P_11226[12] (h11 = 2, Z3 orbifold cones): chi = -252, intersection ring, exact line roots on the degree-18 orbifold chart, and the GLSM Monte Carlo volume vs kappa(t) with batch errors.",
+      "tags": [
+        "exact",
+        "toric",
+        "sampling"
+      ],
+      "quick": false,
+      "status": "pass",
+      "wall_time_s": 22.222,
+      "peak_cpu_rss_mb": 2547.5,
+      "peak_gpu_mem_mb": null,
+      "metrics": {
+        "chi": -252,
+        "kappa_111": 4,
+        "kappa_112": 2,
+        "kappa_122": 0,
+        "kappa_222": 0,
+        "max_cone_multiplicity": 3,
+        "line_root_dist_max": 1.8850087306716382e-15,
+        "vol_ratio": 1.005304444072058,
+        "vol_ratio_err": 0.010018686623070226
+      },
+      "checks": [
+        {
+          "metric": "chi",
+          "kind": "eq",
+          "target": -252,
+          "tol": 0.0,
+          "source": "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)",
+          "value": -252.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "kappa_111",
+          "kind": "eq",
+          "target": 4,
+          "tol": 0.0,
+          "source": "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)",
+          "value": 4.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "kappa_112",
+          "kind": "eq",
+          "target": 2,
+          "tol": 0.0,
+          "source": "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)",
+          "value": 2.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "kappa_122",
+          "kind": "eq",
+          "target": 0,
+          "tol": 0.0,
+          "source": "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)",
+          "value": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "kappa_222",
+          "kind": "eq",
+          "target": 0,
+          "tol": 0.0,
+          "source": "Candelas, Font, Katz & Morrison (1994), hep-th/9403187 (P11226[12]: chi = -252, J1^3 = 4, J1^2 J2 = 2)",
+          "value": 0.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "max_cone_multiplicity",
+          "kind": "eq",
+          "target": 3,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 3.0,
+          "passed": true,
+          "deviation": 0.0,
+          "bound": 0.0
+        },
+        {
+          "metric": "line_root_dist_max",
+          "kind": "le",
+          "target": 1e-08,
+          "tol": 0.0,
+          "source": "exact (analytic)",
+          "value": 1.8850087306716382e-15,
+          "passed": true,
+          "deviation": 9.99999811499127e-09,
+          "bound": null
+        },
+        {
+          "metric": "vol_ratio",
+          "kind": "sigma",
+          "target": 1.0,
+          "tol": 4.0,
+          "source": "exact (analytic)",
+          "value": 1.005304444072058,
+          "n_sigma": 0.4737355675384813,
+          "passed": true,
+          "deviation": 0.00530444407205799,
+          "bound": 0.04478822731947069
+        }
+      ],
+      "regression": {
+        "vol_ratio_err": [
+          "lower",
+          1.0
+        ]
+      }
     },
     {
       "name": "fermat_quintic_fs_sigma",
@@ -695,14 +818,14 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 11.783,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 11.197,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "sigma": 0.37334525184398737,
-        "sigma_err": 0.0007776022551132002,
+        "sigma_err": 0.0007776022551131846,
         "E": 0.268300076457366,
-        "E_err": 0.001485009511375891,
+        "E_err": 0.0014850095113759037,
         "log10_E": -0.5713792035673178,
         "n_points": 60000
       },
@@ -714,10 +837,10 @@
           "tol": 4.0,
           "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 8",
           "value": 0.37334525184398737,
-          "n_sigma": 1.4207111010137325,
+          "n_sigma": 1.4207111010137612,
           "passed": true,
           "deviation": 0.001104748156012636,
-          "bound": 0.0031104090204528007
+          "bound": 0.003110409020452738
         },
         {
           "metric": "log10_E",
@@ -744,8 +867,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 21.921,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 22.895,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "log10_E_psi0.4": -0.5878932855074994,
@@ -802,14 +925,14 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 38.836,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 5.732,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
-        "sigma_test": 0.05400998067050992,
-        "sigma_train": 0.05282478133752551,
-        "log10_E_test": -2.3374321377695373,
-        "sigma_donaldson_test": 0.2791709507805119,
+        "sigma_test": 0.0540099806705099,
+        "sigma_train": 0.05282478133752548,
+        "log10_E_test": -2.3374321377695377,
+        "sigma_donaldson_test": 0.2791709507805118,
         "n_train": 8000,
         "n_test": 10000
       },
@@ -820,9 +943,9 @@
           "target": 0.054341,
           "tol": 0.08,
           "source": "Headrick & Nassar (2009), arXiv:0908.2635, Fig. 8",
-          "value": 0.05400998067050992,
+          "value": 0.0540099806705099,
           "passed": true,
-          "deviation": 0.0003310193294900829,
+          "deviation": 0.0003310193294901037,
           "bound": 0.00434728
         },
         {
@@ -831,9 +954,9 @@
           "target": 0.054341,
           "tol": 0.0,
           "source": "balanced metric is not energy-optimal",
-          "value": 0.2791709507805119,
+          "value": 0.2791709507805118,
           "passed": true,
-          "deviation": 0.2248299507805119,
+          "deviation": 0.2248299507805118,
           "bound": null
         }
       ],
@@ -854,8 +977,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 0.017,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 0.021,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "quintic_G": 0.2595155709342561,
@@ -898,16 +1021,16 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 128.643,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 129.926,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
-        "chi2_full": 2.431122201782124,
-        "chi2_pure_cubic": 613.8068235550646,
+        "chi2_full": 2.4311222017821956,
+        "chi2_pure_cubic": 613.8068235550633,
         "dof": 6,
-        "chi2_full_per_dof": 0.405187033630354,
-        "chi2_pure_per_dof": 102.30113725917744,
-        "min_ess": 0.5759554519412327
+        "chi2_full_per_dof": 0.40518703363036596,
+        "chi2_pure_per_dof": 102.30113725917721,
+        "min_ess": 0.5759554519412325
       },
       "checks": [
         {
@@ -916,9 +1039,9 @@
           "target": 3.0,
           "tol": 0.0,
           "source": "special geometry (Candelas et al. 1991)",
-          "value": 0.405187033630354,
+          "value": 0.40518703363036596,
           "passed": true,
-          "deviation": 2.5948129663696458,
+          "deviation": 2.594812966369634,
           "bound": null
         },
         {
@@ -927,9 +1050,9 @@
           "target": 10.0,
           "tol": 0.0,
           "source": "pure y^3 must be excluded",
-          "value": 102.30113725917744,
+          "value": 102.30113725917721,
           "passed": true,
-          "deviation": 92.30113725917744,
+          "deviation": 92.30113725917721,
           "bound": null
         }
       ],
@@ -945,8 +1068,8 @@
       ],
       "quick": false,
       "status": "pass",
-      "wall_time_s": 0.006,
-      "peak_cpu_rss_mb": 2547.3,
+      "wall_time_s": 0.008,
+      "peak_cpu_rss_mb": 2547.5,
       "peak_gpu_mem_mb": null,
       "metrics": {
         "max_angle_err": 4.418687638008123e-14,

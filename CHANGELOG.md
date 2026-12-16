@@ -6,6 +6,21 @@ All notable changes to `calabio` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `calabio.geometry.line_roots`: a shared line-root solver (FFT + companion eigenvalues,
+  then Aberth refinement on the exact polynomial). The toric sampler, the CICY samplers
+  (`general`, Schoen, Tian–Yau, tetraquadric) and the general K = 1 slice solver now all use it.
+  CICY roots move from about 1e-14 to about 3e-16 from $X$. CICY sampling is 15–25% slower
+  end to end.
+- Tier-0 benchmark `toric_p11226_orbifold_volume`, on a non-unimodular Kreuzer–Skarke model
+  with $\mathbb{Z}_3$ orbifold cones. It checks:
+  - $\chi = -252$ and the intersection ring ($J_1^3 = 4$, $J_1^2 J_2 = 2$, as in
+    Candelas–Font–Katz–Morrison 1994);
+  - unpolished line roots on a degree-18 orbifold chart;
+  - the MC volume against $\kappa(t)$, with batch errors.
+
+  Tier 0 now has 15 benchmarks, and the CPU baselines are regenerated.
+
 ### Fixed
 - Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
   found the roots of each sampled $\mathbb{CP}^4$ line from companion-matrix eigenvalues
