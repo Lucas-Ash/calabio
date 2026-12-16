@@ -35,7 +35,7 @@ calabio/
 │   ├── pipelines/                  # End-to-end metric, physics & moduli-scan workflow orchestration
 │   ├── benchmarks/                 # Versioned benchmark registry, runner, comparison & dashboard (calabio-bench)
 │   ├── zoo/                        # Pre-trained neural metrics with SHA-256-verified manifests
-│   └── plotting/                   # Diagnostic & live visual QA PNG figure generators
+│   └── plotting/                   # Diagnostic & live visual QA PNG figure generators, complex-curve slices
 ├── scripts/                        # Thin CLI wrappers, benchmark/figure scripts, build_model_zoo.py
 ├── data/
 │   ├── reference_results/          # Original reference JSON outputs (QA regression baselines)
@@ -44,6 +44,7 @@ calabio/
 ├── tutorials/                      # Five Jupyter tutorials (fast CPU mode via CALABIO_TUTORIAL_FAST=1)
 ├── paper/                          # JOSS paper draft
 ├── figures/                        # Generated diagnostic figures
+├── manifolds/                      # 3D slice pictures of the manifolds, for learning (see manifolds/README.md)
 ├── tests/                          # Pytest QA suite (tiers: default / slow / gpu)
 └── cy_physics.zip                  # Original archive (preserved)
 ```

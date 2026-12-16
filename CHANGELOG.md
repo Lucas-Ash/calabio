@@ -21,6 +21,18 @@ All notable changes to `calabio` are recorded here. The format follows
 
   Tier 0 now has 15 benchmarks, and the CPU baselines are regenerated.
 
+- `calabio.plotting.slices`: 3D pictures of complex-curve slices through CY threefolds.
+  - Reduce any K = 1 manifold (projective, product or toric) to the slice $p(a, b) = 0$.
+  - Triangulate its sheets.
+  - Colour by Gaussian curvature or by $\operatorname{Im} b$.
+  - Render with the Hanson or the sheets ("cover") projection.
+  - A z-buffer renderer draws self-intersecting projections correctly.
+- `manifolds/`: generated pictures with a guide to reading them. Includes Fermat curves
+  ($n = 3, 4, 5$), the Fermat quintic (with a rotating GIF), generic vs Fermat quintic, the
+  conifold neck pinching as $\psi \to 1$ (with an animated GIF), bicubic and tetraquadric
+  elliptic fibres, and the toric $\mathbb{P}_{11222}[8]$ and $\mathbb{P}_{11169}[18]$.
+  Regenerate them with `python manifolds/make_slices.py`.
+
 ### Fixed
 - Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
   found the roots of each sampled $\mathbb{CP}^4$ line from companion-matrix eigenvalues
