@@ -4,6 +4,31 @@ All notable changes to `calabio` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Before 1.0, minor versions may change the API.
 
+## [Unreleased]
+
+### Fixed
+- Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
+  found the roots of each sampled $\mathbb{CP}^4$ line from companion-matrix eigenvalues
+  alone, which is too inaccurate on the degree-18/24 charts of $\mathbb{P}_{11169}[18]$ and
+  $\mathbb{P}_{11226}[12]$: 4–9% of roots were off by more than $10^{-3}$. The later Newton
+  polish in the CY chart then moved those points off their lines, so they no longer followed
+  the Crofton density used for the weights, and the volume of the GLSM metric came out about
+  8% above $\kappa(t)$.
+  - Roots are now refined along their own line with simultaneous Aberth iterations on the
+    exact homogeneous polynomial, using the reversed chart $s \to 1/s$ for large roots.
+  - Every toric catalog model and the `from_polytope` build of $\mathbb{P}_{11169}[18]$ now
+    agree with $\kappa(t)$ within 2 batch standard errors (about 1%).
+  - Smooth models with low chart degree are essentially unchanged.
+- Tutorial 3 now quotes error bars from independent batches, because the roots of one line
+  are correlated.
+
+### Tests
+- `test_toric_line_roots_lie_on_hypersurface_before_polish`: unpolished roots on the
+  degree-24 chart must lie within $10^{-8}$ of $X$. The old sampler reached 0.2.
+- `test_non_unimodular_toric_volume_unbiased` (slow tier): batched volume check on
+  $\mathbb{P}_{11169}[18]$ and $\mathbb{P}_{11226}[12]$.
+- The quick non-unimodular volume tolerance was tightened from 25% to 15% (400 lines).
+
 ## [0.9.0] — Phase 8: ecosystem, benchmarks and documentation
 
 ### Added
@@ -67,7 +92,8 @@ All notable changes to `calabio` are recorded here. The format follows
 - For the non-unimodular $h^{1,1}=2$ toric models $\mathbb{P}_{11169}[18]$ and
   $\mathbb{P}_{11226}[12]$, the Monte-Carlo volume of the GLSM metric comes out 4–6% above
   $\kappa(t)$, which is several standard errors. The smooth models and the $h^{1,1}=1$ orbifolds
-  agree to about 1%.
+  agree to about 1%. *Fixed after 0.9.0 (see Unreleased): the cause was inaccurate
+  line roots, not the orbifold density.*
 - The Phase 7 amortized accuracy gate is still open; see `docs/reports/phase7_accuracy_gate_report.md`.
 
 ## [0.8.0] — Phase 7

@@ -90,13 +90,15 @@ def test_non_unimodular_ks_toric_invariants_and_patch_invariance(
     assert tcy.is_in_kahler_cone(t)
     assert not tcy.is_in_kahler_cone(-t)
 
-    # Unbiased Crofton sampling + exact patch invariance of eta across orbifold cones
-    pts = make_toric_points(tcy, n_samples=250, rng=np.random.default_rng(0), holomorphic=True)
+    # Unbiased Crofton sampling + exact patch invariance of eta across orbifold cones.
+    # 400 lines give a ~2-6% MC standard error on these models (P11125 is the noisiest);
+    # the sigma-level bias check lives in test_non_unimodular_toric_volume_unbiased (slow).
+    pts = make_toric_points(tcy, n_samples=400, rng=np.random.default_rng(0), holomorphic=True)
     assert pts["resid"] < 1e-11
     g = pullback(tcy.glsm_G(pts["Z"], t), pts["J"])
     vol_mc = float(np.mean(np.real(np.linalg.det(g)) / pts["Drho"]))
     vol_ex = tcy.kappa(t)
-    assert abs(vol_mc - vol_ex) / vol_ex < 0.25
+    assert abs(vol_mc - vol_ex) / vol_ex < 0.15
 
     Z0, J0, dpb0, _ = tcy.residue_data(pts["Z"][:40], patch_rank=0, holomorphic=True)
     Z1, J1, dpb1, _ = tcy.residue_data(pts["Z"][:40], patch_rank=1, holomorphic=True)
@@ -104,6 +106,58 @@ def test_non_unimodular_ks_toric_invariants_and_patch_invariance(
     eta1 = np.real(np.linalg.det(pullback(tcy.glsm_G(Z1, t), J1))) * dpb1
     patch_err = float(np.max(np.abs(eta0 - eta1) / np.maximum(eta0, 1e-30)))
     assert patch_err < 1e-10
+
+
+def test_toric_line_roots_lie_on_hypersurface_before_polish() -> None:
+    """Regression test for the high-degree line-root bias on orbifold charts.
+
+    The degree-24 charts of P11169[18] used to return ~8% of companion-matrix roots with
+    errors ~1e-3; the later chart-wise Newton polish then moved them *off their sampled
+    line*, so the points no longer followed the Crofton density used for the weights and
+    the MC volume was biased high by ~8%. Roots must now be accurate along the line itself.
+    """
+    from calabio.geometry.toric import _sample_cone_lines
+
+    tcy = toric_p11169(seed=1)
+    c_idx = int(np.argmax(tcy.cone_degrees))
+    deg = tcy.cone_degrees[c_idx]
+    assert deg == 24
+    n_lines = 40
+    Z_raw = _sample_cone_lines(tcy, c_idx, n_lines, np.random.default_rng(3))
+    assert Z_raw.shape == (n_lines * deg, tcy.r)
+    Z_n, _ = tcy.normalize(Z_raw)
+    # Distance-to-X estimate |p| / |dp|: old roots reached ~1e-3; refined ones sit at
+    # <= ~1e-10 (limited only by the conditioning of near-double roots on a few lines).
+    P, dP = tcy.eval(Z_n, deriv=True)
+    dist = np.abs(P[:, 0]) / np.linalg.norm(dP[:, 0, :], axis=1)
+    assert float(np.max(dist)) < 1e-8
+
+    # Each line still contributes deg distinct intersection points (Aberth keeps roots apart)
+    u = tcy.gauge_fix_cone(Z_raw, c_idx)[:, list(tcy.cones[c_idx])].reshape(deg, n_lines, 4)
+    for line in range(n_lines):
+        pts_line = u[:, line, :]
+        dist = np.linalg.norm(pts_line[:, None, :] - pts_line[None, :, :], axis=2)
+        dist[np.arange(deg), np.arange(deg)] = np.inf
+        assert float(np.min(dist)) > 1e-8
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("factory", [toric_p11169, toric_p11226])
+def test_non_unimodular_toric_volume_unbiased(factory) -> None:
+    """MC volume of the GLSM metric matches kappa(t) at the ~1% level on h11=2 orbifolds."""
+    tcy = factory(seed=1)
+    t = tcy.interior_kahler_point()
+    kappa = tcy.kappa(t)
+    batch_means = []
+    for b in range(8):
+        pts = make_toric_points(tcy, n_samples=200, rng=np.random.default_rng(100 + b))
+        g = pullback(tcy.glsm_G(pts["Z"], t), pts["J"])
+        batch_means.append(float(np.mean(np.real(np.linalg.det(g)) / pts["Drho"])) / kappa)
+    bm = np.asarray(batch_means)
+    # Roots of one line are correlated, so the error bar comes from independent batches.
+    se = float(bm.std(ddof=1) / np.sqrt(len(bm)))
+    assert abs(bm.mean() - 1.0) < max(4.0 * se, 0.02)
+    assert abs(bm.mean() - 1.0) < 0.05
 
 
 def test_toric_from_polytope_non_unimodular() -> None:

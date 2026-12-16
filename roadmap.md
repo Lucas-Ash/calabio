@@ -404,7 +404,7 @@ $$\nu_{\text{harm}} = \nu_0 + \bar\partial_V s, \qquad s = \arg\min_{s \in \Gamm
   - verify interop with live cymetric;
   - get an external community PR or benchmark submission;
   - finish the paper metadata (affiliation, ORCID, acknowledgements).
-- [ ] **Known issue found in Phase 8:** for the non-unimodular h¹¹=2 toric models P₁₁₁₆₉[18] and P₁₁₂₂₆[12], the MC volume of the GLSM metric comes out 4–6% above κ(t), several standard errors. The smooth models and the h¹¹=1 orbifolds agree to about 1%.
+- [x] **Known issue found in Phase 8 (fixed):** for the non-unimodular h¹¹=2 toric models P₁₁₁₆₉[18] and P₁₁₂₂₆[12], the MC volume of the GLSM metric came out about 8% above κ(t). The cause was the companion-matrix line roots on the degree-18/24 charts: they were inaccurate, and the chart-wise Newton polish then moved the points off their lines, away from the Crofton density. Roots are now refined along each line with Aberth iterations. All toric models now agree with κ(t) within 2 batch standard errors (about 1%). Regression tests: `test_toric_line_roots_lie_on_hypersurface_before_polish` (quick) and `test_non_unimodular_toric_volume_unbiased` (slow).
 
 ---
 

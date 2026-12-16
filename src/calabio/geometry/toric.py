@@ -786,21 +786,120 @@ def _sample_cone_lines(
         vals.append(eval_monomials(vs, E_hom) @ tcy.c[0])
 
     co = np.fft.fft(np.stack(vals, axis=1), axis=1) / m
-    mon = co[:, :deg] / co[:, deg : deg + 1]
-    C = np.zeros((n_lines, deg, deg), dtype=complex)
-    C[:, 1:, : deg - 1] = np.eye(deg - 1)
-    C[:, :, deg - 1] = -mon
-    roots = np.linalg.eigvals(C)  # (n_lines, deg)
+    with np.errstate(all="ignore"):
+        mon = co[:, :deg] / co[:, deg : deg + 1]
+        C = np.zeros((n_lines, deg, deg), dtype=complex)
+        C[:, 1:, : deg - 1] = np.eye(deg - 1)
+        C[:, :, deg - 1] = -mon
+        roots = np.linalg.eigvals(C) if np.all(np.isfinite(C)) else _safe_eigvals(C)  # (n_lines, deg)
+
+    # Companion eigenvalues of high-degree line polynomials (deg 18-24 on Kreuzer-Skarke
+    # orbifold charts) are only accurate to ~1e-3 for a few percent of roots. A later Newton
+    # polish in the CY chart would then move those points *off their line*, so the sample
+    # no longer follows the Crofton density used for the weights (biasing MC volumes by
+    # several percent). Refine every root *along its own line* with simultaneous Aberth
+    # iterations on the exact homogeneous polynomial instead.
+    roots = _refine_line_roots(E_hom, tcy.c[0], v0, v1, roots)
 
     pts = []
     for r_idx in range(deg):
-        s = roots[:, r_idx : r_idx + 1]
-        vs = v0 + s * v1
+        s = roots[:, r_idx]
+        big = np.abs(s) > 1.0
+        vs = np.where(big[:, None], v0 / np.where(big, s, 1.0)[:, None] + v1, v0 + s[:, None] * v1)
         u = vs[:, 1:] / vs[:, 0:1]
         Z = np.ones((n_lines, tcy.r), dtype=complex)
         Z[:, cone] = u
         pts.append(Z)
     return np.concatenate(pts, axis=0)
+
+
+def _safe_eigvals(C: np.ndarray) -> np.ndarray:
+    """Companion eigenvalues with non-finite matrices replaced by a wide circle of guesses."""
+    n, deg, _ = C.shape
+    out = np.empty((n, deg), dtype=complex)
+    ok = np.all(np.isfinite(C.reshape(n, -1)), axis=1)
+    if np.any(ok):
+        out[ok] = np.linalg.eigvals(C[ok])
+    out[~ok] = 10.0 * np.exp(2j * np.pi * (np.arange(deg) + 0.25) / deg)[None, :]
+    return out
+
+
+def _line_newton_ratios(
+    E_hom: np.ndarray,
+    coeffs: np.ndarray,
+    v0: np.ndarray,
+    v1: np.ndarray,
+    s: np.ndarray,
+    deg: int,
+) -> np.ndarray:
+    """Newton ratios ``f(s) / f'(s)`` of ``f(s) = p_hom(v0 + s v1)`` for ``s (n,)``.
+
+    For ``|s| > 1`` the polynomial is evaluated in the reversed chart
+    ``g(tau) = p_hom(tau v0 + v1) = tau^deg f(1/tau)`` so that large roots keep full
+    relative precision: ``f / f' = s g / (deg g - tau g')``.
+    """
+    big = np.abs(s) > 1.0
+    tau = np.where(big, 1.0 / np.where(big, s, 1.0), 0.0)
+    z = np.where(big[:, None], tau[:, None] * v0 + v1, v0 + s[:, None] * v1)
+    direction = np.where(big[:, None], v0, v1)
+    S, D = eval_monomials(z, E_hom, deriv=True)
+    val = S @ coeffs
+    dval = np.einsum("nmk,m,nk->n", D, coeffs, direction)
+    with np.errstate(all="ignore"):
+        ratio_small = val / dval
+        ratio_big = s * val / (deg * val - tau * dval)
+    return np.where(big, ratio_big, ratio_small)
+
+
+def _refine_line_roots(
+    E_hom: np.ndarray,
+    coeffs: np.ndarray,
+    v0: np.ndarray,
+    v1: np.ndarray,
+    roots: np.ndarray,
+    max_iter: int = 60,
+    tol: float = 1e-14,
+    chunk: int = 2048,
+) -> np.ndarray:
+    """Polish all ``deg`` roots of every line polynomial simultaneously (Aberth-Ehrlich).
+
+    Unlike independent Newton steps, the Aberth repulsion term keeps roots of the same
+    line from collapsing onto each other, so each line still contributes exactly its
+    ``deg`` distinct intersection points with the hypersurface.
+    """
+    n_lines, deg = roots.shape
+    roots = roots.astype(complex).copy()
+    bad = ~np.isfinite(roots)
+    if np.any(bad):
+        guess = 10.0 * np.exp(2j * np.pi * (np.arange(deg) + 0.25) / deg)
+        roots[bad] = np.broadcast_to(guess, roots.shape)[bad]
+    active = np.ones(n_lines, dtype=bool)
+    for _ in range(max_iter):
+        idx = np.nonzero(active)[0]
+        if len(idx) == 0:
+            break
+        r_act = roots[idx]  # (a, deg)
+        flat_s = r_act.reshape(-1)
+        line_of = np.repeat(idx, deg)
+        ratios = np.empty_like(flat_s)
+        for lo in range(0, len(flat_s), chunk):
+            hi = lo + chunk
+            ratios[lo:hi] = _line_newton_ratios(
+                E_hom, coeffs, v0[line_of[lo:hi]], v1[line_of[lo:hi]], flat_s[lo:hi], deg
+            )
+        N = ratios.reshape(len(idx), deg)
+        diff = r_act[:, :, None] - r_act[:, None, :]
+        diff[:, np.arange(deg), np.arange(deg)] = np.inf
+        with np.errstate(all="ignore"):
+            rep = np.sum(1.0 / diff, axis=2)
+            corr = N / (1.0 - N * rep)
+        corr = np.where(np.isfinite(corr), corr, 0.0)
+        r_new = r_act - corr
+        roots[idx] = r_new
+        scale = np.maximum(1.0, np.abs(r_new))
+        done = np.all(np.abs(corr) <= tol * scale, axis=1)
+        active[idx[done]] = False
+    return roots
 
 
 def make_toric_points(
