@@ -534,13 +534,16 @@ class PhiNetworkMetric(nn.Module):
         depth: int = 3,
         activation: str = "square",
         *,
+        features: nn.Module | None = None,
         dtype: torch.dtype = torch.float64,
         device: str | torch.device = "cpu",
     ) -> None:
         super().__init__()
         self.cy = cy
         dev = torch.device(device)
-        self.features = SpectralFeatureMap(cy).to(device=dev)
+        # Any global, gauge-invariant real feature map with an ``out_dim`` attribute (and ideally an
+        # analytic ``jets(Z, J)``), e.g. :class:`calabio.metrics.conifold.ThroatFeatureMap`.
+        self.features = (SpectralFeatureMap(cy) if features is None else features).to(device=dev)
         self.mlp = _SmoothResMLP(
             in_dim=self.features.out_dim,
             out_dim=1,

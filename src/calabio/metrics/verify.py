@@ -539,6 +539,43 @@ def _compute_local_metric_jets_autograd(
     )
 
 
+def riemann_invariants(
+    cy: CICY | ToricCY | ProjectiveSpace3,
+    Z: np.ndarray,
+    t: Sequence[float] | np.ndarray,
+    model: nn.Module,
+    *,
+    chunk_size: int = 128,
+    device: str | torch.device | None = None,
+) -> dict[str, np.ndarray]:
+    """Pointwise curvature invariants of a PyTorch metric model by exact nested autograd.
+
+    ``model`` is any module with ``metric_pullback(Z, J, g_ref, create_graph)`` (e.g.
+    :class:`~calabio.metrics.neural.PhiNetworkMetric`; a zero network gives the reference metric).
+    Returns, per point, the Kahler curvature norm
+    ``|Rm|^2 = sum |R_{k lbar p qbar}|^2`` in a ``g``-unitary frame (``R_{c fbar a bbar} =
+    -d_a d_bbar g_{c fbar} + g^{d hbar} d_a g_{c hbar} d_bbar g_{d fbar}``; for Fubini-Study ``CP^n``,
+    ``R = g g + g g`` and ``|Rm|^2 = 2 n (n + 1)``), the Ricci scalar ``R = g^{a bbar} R_{a bbar}``,
+    ``|Ric|_g``, and ``Z`` (the chart-normalized points).
+    """
+    jets = _compute_local_metric_jets_autograd(cy, np.asarray(Z), t, model, chunk_size=chunk_size, device=device)
+    g, dg, dd_g = jets["g"], jets["dg_hol"], jets["dd_g"]
+    ginv_T = np.transpose(np.linalg.inv(g), (0, 2, 1))
+    dg_bar = np.conj(np.transpose(dg, (0, 1, 3, 2)))
+    term2 = np.einsum("ndh,nach,nbdf->ncfab", ginv_T, dg, dg_bar)
+    R_down = -np.transpose(dd_g, (0, 3, 4, 1, 2)) + term2  # R_{c fbar a bbar}
+    L = np.linalg.cholesky(0.5 * (g + np.conj(np.transpose(g, (0, 2, 1)))))
+    E = np.linalg.inv(L)  # E g E^dagger = I
+    Eb = E.conj()
+    Rh = np.einsum("nkc,nlf,npa,nqb,ncfab->nklpq", E, Eb, E, Eb, R_down)
+    rm2 = np.sum(np.abs(Rh) ** 2, axis=(1, 2, 3, 4))
+    Ric = -jets["dd_logdet"]
+    R_scal = np.real(np.einsum("nab,nab->n", ginv_T, Ric))
+    Ric_mixed = np.einsum("neb,nab->nea", ginv_T, Ric)
+    ric_norm = np.sqrt(np.maximum(np.real(np.einsum("nea,nae->n", Ric_mixed, Ric_mixed)), 0.0))
+    return dict(Z=jets["Z"], g=g, riemann_norm2=rm2, riemann_norm=np.sqrt(rm2), ricci_scalar=R_scal, ricci_norm=ric_norm)
+
+
 def patch_consistency_error(
     cy: CICY | ToricCY | ProjectiveSpace3,
     Z: np.ndarray,

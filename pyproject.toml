@@ -87,5 +87,7 @@ files = [
     "src/calabio/zoo",
     "src/calabio/io/interop.py",
     "src/calabio/metrics/estimators.py",
+    "src/calabio/metrics/conifold.py",
+    "src/calabio/metrics/amortized_hym_nonabelian.py",
     "src/calabio/metrics/optimal_algebraic.py",
 ]

@@ -427,6 +427,10 @@ class NonAbelianHYMModel(nn.Module):
                 feats.extend((diag, off.real, off.imag))
         return torch.cat(feats, dim=1)
 
+    def _mlp_forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Network head on the gauge-invariant input features (overridden by moduli-conditioned models)."""
+        return self.mlp(x)
+
     def _ambient_delta_H(
         self,
         Z: torch.Tensor,
@@ -440,7 +444,7 @@ class NonAbelianHYMModel(nn.Module):
             x = torch.cat((x, self._monad_invariant_features(Z)), dim=1)
         if x.dtype != self.param_dtype:
             x = x.to(self.param_dtype)
-        raw = self.mlp(x).to(torch.float64)
+        raw = self._mlp_forward(x).to(torch.float64)
 
         if self._kind == "tangent":
             assert J is not None

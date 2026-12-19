@@ -80,7 +80,18 @@ from .trainer import (
     neural_diagnostics,
     train_neural_metric,
 )
-from .verify import patch_consistency_error, verify_metric, verify_metric_autograd
+from .verify import patch_consistency_error, riemann_invariants, verify_metric, verify_metric_autograd
+from .conifold import (
+    ThroatFeatureMap,
+    conifold_diagnostics,
+    dwork_conifold_nodes,
+    normal_coordinate,
+    sample_throat_points,
+    train_conifold_metric,
+)
+
+# ``calabio.metrics.amortized_hym_nonabelian`` (amortized non-abelian HYM) is imported explicitly:
+# it depends on ``calabio.operators``, which itself imports this package.
 
 __all__ = [
     "AmortizedHYMDataset",
@@ -155,6 +166,13 @@ __all__ = [
     "triple_intersection_tensor",
     "verify_metric",
     "verify_metric_autograd",
+    "riemann_invariants",
+    "ThroatFeatureMap",
+    "conifold_diagnostics",
+    "dwork_conifold_nodes",
+    "normal_coordinate",
+    "sample_throat_points",
+    "train_conifold_metric",
     "weil_petersson_distance",
     "weil_petersson_metric",
 ]
