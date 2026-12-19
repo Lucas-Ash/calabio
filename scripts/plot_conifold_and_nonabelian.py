@@ -132,7 +132,7 @@ def plot_nonabelian(path: Path, out: Path) -> None:
         f"H(λt) = H(t) to {d['scale_covariance_dev']:.1e}",
         transform=b.transAxes, ha="right", va="top", fontsize=8.5, color=INK2,
     )
-    b.legend(frameon=False, fontsize=9, loc="lower left")
+    b.legend(frameon=False, fontsize=9, loc="center right")
     _style(b)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
