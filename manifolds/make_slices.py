@@ -24,7 +24,9 @@ from calabio.geometry import (  # noqa: E402
     make_points,
     make_toric_points,
     quintic,
+    schoen,
     tetraquadric,
+    tian_yau,
     toric_p11169,
     toric_p11222,
 )
@@ -35,7 +37,10 @@ from calabio.plotting.slices import (  # noqa: E402
     patches_to_triangles,
     plot_mesh_3d,
     render_zbuffer,
+    system_slice_mesh,
 )
+from calabio.geometry.line_roots import line_roots  # noqa: E402
+from calabio.geometry.monomials import eval_monomials  # noqa: E402
 
 OUT = Path(__file__).resolve().parent
 DPI = 130
@@ -66,9 +71,9 @@ def _pair_panels(fig, pos, mesh, title, curv_range=None, elev=24, azim=-58):
             lab.set_fontsize(7)
 
 
-def _sampled_point(cy, seed: int = 0) -> np.ndarray:
+def _sampled_point(cy, seed: int = 0, kind: str = "auto") -> np.ndarray:
     """A random point of a CICY, each projective block scaled so its largest entry is 1."""
-    pts = make_points(cy, "auto", 40, np.random.default_rng(seed))
+    pts = make_points(cy, kind, 40, np.random.default_rng(seed))
     Z = pts["Z"][0].copy()
     for blk in cy.blocks:
         z = Z[blk]
@@ -288,23 +293,155 @@ def fig_toric(q: bool) -> None:
         _save(fig, name)
 
 
+def _block_roles(cy, Z, block: int, n_free: int) -> tuple[int, list[int], list[int]]:
+    """Split a projective block into its patch coordinate (``|Z| = 1``), ``n_free`` free ones and the rest."""
+    idx = [int(k) for k in np.arange(cy.nh)[cy.blocks[block]]]
+    patch = max(idx, key=lambda k: abs(Z[k]))
+    others = [k for k in idx if k != patch]
+    return patch, others[:n_free], others[n_free:]
+
+
+def _schoen_slice(q: bool):
+    """Schoen P2 x P2 x P1 [(3,0,1), (0,3,1)]: a = x_1; unknowns (t_1, y_1).
+
+    Equation 1 is linear in t, so t is fixed by the point x. Equation 2 is then a cubic in
+    y_1, giving 3 sheets. As a moves, the base point t of the elliptic fibration
+    X -> P1 moves with it, and y follows the second elliptic factor of the fibre E1 x E2.
+    """
+    cy = schoen()
+    Z = _sampled_point(cy, seed=5, kind="schoen")
+    _, (xa,), _ = _block_roles(cy, Z, 0, 1)
+    _, (yu,), _ = _block_roles(cy, Z, 1, 1)
+    _, (tt,), _ = _block_roles(cy, Z, 2, 1)
+    y_blk = np.arange(cy.nh)[cy.blocks[1]]
+    E0, c0, E1, c1 = cy.E[0], cy.c[0], cy.E[1], cy.c[1]
+
+    def solve(a: np.ndarray) -> np.ndarray:
+        n = len(a)
+        Zb = np.broadcast_to(Z, (n, cy.nh)).copy()
+        Zb[:, xa] = a
+        Z0, Z1 = Zb.copy(), Zb.copy()
+        Z0[:, tt], Z1[:, tt] = 0.0, 1.0
+        p_0 = eval_monomials(Z0, E0) @ c0
+        p_1 = eval_monomials(Z1, E0) @ c0
+        with np.errstate(all="ignore"):
+            t1 = -p_0 / (p_1 - p_0)  # equation 1 is linear in t
+        Zb[:, tt] = t1
+        v0 = Zb[:, y_blk].copy()
+        v0[:, list(y_blk).index(yu)] = 0.0
+        v1 = np.zeros_like(v0)
+        v1[:, list(y_blk).index(yu)] = 1.0
+        ok = np.isfinite(t1)
+        W = np.full((n, 3, 2), np.nan, complex)
+        if np.any(ok):
+            s = line_roots(E1, c1, Zb[ok], y_blk, v0[ok], v1[ok], 3)  # cubic in y_1
+            W[ok, :, 0] = t1[ok, None]
+            W[ok, :, 1] = s
+        return W
+
+    mesh = system_slice_mesh(cy, Z, xa, [tt, yu], solve, Z[xa], 1.3, 61 if q else 151, display=1,
+                             w_center=Z[[tt, yu]], w_radius=3.0)
+    return mesh
+
+
+def _tian_yau_slice(q: bool):
+    """Tian-Yau P3 x P3 [(3,0), (0,3), (1,1)]: a = x_1; unknowns (x_2, y_1, y_2).
+
+    The cubic in x gives 3 values of x_2. The bilinear equation is linear in y, which
+    leaves a line in y-space. The cubic in y restricted to that line gives 3 values of
+    y_1, so there are 9 sheets in all.
+    """
+    cy = tian_yau()
+    Z = _sampled_point(cy, seed=7, kind="tian_yau")
+    _, (xa, xu), _ = _block_roles(cy, Z, 0, 2)
+    py, (y1, y2), _ = _block_roles(cy, Z, 1, 2)
+    x_blk = np.arange(cy.nh)[cy.blocks[0]]
+    y_blk = np.arange(cy.nh)[cy.blocks[1]]
+    jx = list(x_blk).index(xu)
+    j1, j2 = list(y_blk).index(y1), list(y_blk).index(y2)
+
+    def solve(a: np.ndarray) -> np.ndarray:
+        n = len(a)
+        Zb = np.broadcast_to(Z, (n, cy.nh)).copy()
+        Zb[:, xa] = a
+        v0 = Zb[:, x_blk].copy()
+        v0[:, jx] = 0.0
+        v1 = np.zeros_like(v0)
+        v1[:, jx] = 1.0
+        sx = line_roots(cy.E[0], cy.c[0], Zb, x_blk, v0, v1, 3)  # cubic in x_2: 3 roots
+        W = np.full((n, 9, 3), np.nan, complex)
+        for r in range(3):
+            Zr = Zb.copy()
+            Zr[:, xu] = sx[:, r]
+            _, dP = cy.eval(Zr, deriv=True)
+            hy = dP[:, 2, :][:, y_blk]  # the bilinear equation is h(x) . y = 0
+            yv0 = Zr[:, y_blk].copy()
+            with np.errstate(all="ignore"):
+                fixed_part = np.einsum("nj,nj->n", hy, np.where(np.isin(np.arange(len(y_blk)), [j1, j2]), 0.0, yv0))
+                yv0[:, j1] = 0.0
+                yv0[:, j2] = -fixed_part / hy[:, j2]
+                yv1 = np.zeros_like(yv0)
+                yv1[:, j1] = 1.0
+                yv1[:, j2] = -hy[:, j1] / hy[:, j2]
+            ok = np.all(np.isfinite(yv0), axis=1) & np.all(np.isfinite(yv1), axis=1)
+            if not np.any(ok):
+                continue
+            sy = line_roots(cy.E[1], cy.c[1], Zr[ok], y_blk, yv0[ok], yv1[ok], 3)  # cubic in y on that line
+            for k in range(3):
+                W[ok, 3 * r + k, 0] = sx[ok, r]
+                W[ok, 3 * r + k, 1] = sy[:, k]
+                W[ok, 3 * r + k, 2] = yv0[ok, j2] + sy[:, k] * yv1[ok, j2]
+        return W
+
+    mesh = system_slice_mesh(cy, Z, xa, [xu, y1, y2], solve, Z[xa], 1.3, 61 if q else 151, display=1,
+                             w_center=Z[[xu, y1, y2]], w_radius=3.0)
+    return mesh, py
+
+
+def fig_schoen(q: bool) -> None:
+    mesh = _schoen_slice(q)
+    fig = plt.figure(figsize=(13, 5.8))
+    _pair_panels(fig, ((1, 2, 1), (1, 2, 2)), mesh,
+                 "Schoen $\\mathbb{P}^2\\times\\mathbb{P}^2\\times\\mathbb{P}^1[(3,0,1),(0,3,1)]$, "
+                 "2 equations\nfree $a = x_1$; $t_1$ fixed by $x$, $b = y_1$: 3 sheets")
+    _save(fig, "09_schoen_slice.png")
+
+
+def fig_tian_yau(q: bool) -> None:
+    mesh, _ = _tian_yau_slice(q)
+    fig = plt.figure(figsize=(13, 5.8))
+    _pair_panels(fig, ((1, 2, 1), (1, 2, 2)), mesh,
+                 "Tian-Yau $\\mathbb{P}^3\\times\\mathbb{P}^3[(3,0),(0,3),(1,1)]$, 3 equations\n"
+                 "free $a = x_1$; 3 roots $x_2$ $\\times$ 3 roots $y$: 9 sheets, $b = y_1$")
+    _save(fig, "10_tian_yau_slice.png")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="coarse meshes")
     ap.add_argument("--no-gif", action="store_true", help="skip the rotating GIFs")
     ap.add_argument("--out", type=Path, default=None, help="output folder (default: this folder)")
+    ap.add_argument("--only", nargs="+", default=None, help="figure names to make, e.g. schoen tian_yau")
     args = ap.parse_args()
     global OUT
     OUT = args.out or OUT
     OUT.mkdir(parents=True, exist_ok=True)
     q, gif = args.quick, not args.no_gif
-    fig_fermat_curves(q)
-    fig_fermat_quintic(q, gif)
-    fig_quintic_compare(q)
-    fig_conifold(q, gif)
-    fig_bicubic(q)
-    fig_tetraquadric(q)
-    fig_toric(q)
+    figures = {
+        "fermat_curves": lambda: fig_fermat_curves(q),
+        "fermat_quintic": lambda: fig_fermat_quintic(q, gif),
+        "quintic_compare": lambda: fig_quintic_compare(q),
+        "conifold": lambda: fig_conifold(q, gif),
+        "bicubic": lambda: fig_bicubic(q),
+        "tetraquadric": lambda: fig_tetraquadric(q),
+        "toric": lambda: fig_toric(q),
+        "schoen": lambda: fig_schoen(q),
+        "tian_yau": lambda: fig_tian_yau(q),
+    }
+    for name in args.only or list(figures):
+        if name not in figures:
+            raise SystemExit(f"unknown figure {name!r}; choose from {sorted(figures)}")
+        figures[name]()
 
 
 if __name__ == "__main__":

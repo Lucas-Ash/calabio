@@ -46,6 +46,7 @@ __all__ = [
     "plot_patches_3d",
     "project_to_3d",
     "render_zbuffer",
+    "system_slice_mesh",
 ]
 
 
@@ -168,12 +169,52 @@ class CurveMesh:
     info: dict[str, Any] = field(default_factory=dict)
 
 
-def _nearest(cands: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """Index of the candidate root (per row) closest to ``target``; non-finite entries never win."""
-    with np.errstate(invalid="ignore"):
-        dist = np.abs(cands - target[:, None])
-    dist = np.where(np.isfinite(dist), dist, np.inf)
-    return np.argmin(dist, axis=1)
+def _lift_triangles(
+    W: np.ndarray,
+    slope: np.ndarray,
+    good_v: np.ndarray,
+    n_grid: int,
+    h: float,
+    match_factor: float,
+) -> np.ndarray:
+    """Lift the grid triangles of the ``a``-plane to every sheet of the curve.
+
+    ``W (N, S, K)`` holds the ``S`` solutions (sheets) over each of the ``N = n_grid^2`` grid
+    points, ``slope (N, S)`` the local ``|dw/da|``. Vertex ``n * S + k`` is sheet ``k`` over
+    grid point ``n``. A lifted triangle is kept when the three matched solutions are within a
+    distance consistent with the slope, which drops triangles straddling branch cuts.
+    """
+    N, S, _ = W.shape
+    idx = np.arange(N).reshape(n_grid, n_grid)
+    v00, v10, v01, v11 = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel()
+    grid_tris = np.concatenate([np.stack([v00, v10, v11], 1), np.stack([v00, v11, v01], 1)])
+    n1, n2, n3 = grid_tris.T
+
+    def nearest(cands: np.ndarray, target: np.ndarray) -> np.ndarray:
+        with np.errstate(invalid="ignore"):
+            dist = np.linalg.norm(cands - target[:, None, :], axis=2)
+        return np.argmin(np.where(np.isfinite(dist), dist, np.inf), axis=1)
+
+    tris = []
+    for k in range(S):
+        w1 = W[n1, k]
+        k2 = nearest(W[n2], w1)
+        k3 = nearest(W[n3], w1)
+        w2 = W[n2, k2]
+        w3 = W[n3, k3]
+        s_loc = np.maximum.reduce([slope[n1, k], slope[n2, k2], slope[n3, k3]])
+        thr = match_factor * h * np.sqrt(2.0) * (s_loc + 1e-3)
+        with np.errstate(invalid="ignore"):
+            spread = np.maximum.reduce([
+                np.linalg.norm(w1 - w2, axis=1), np.linalg.norm(w1 - w3, axis=1), np.linalg.norm(w2 - w3, axis=1)
+            ])
+        vid = np.stack([n1 * S + k, n2 * S + k2, n3 * S + k3], 1)
+        ok = (spread < thr) & np.all(good_v[vid], axis=1)
+        tris.append(vid[ok])
+    triangles = np.concatenate(tris) if tris else np.zeros((0, 3), int)
+    if len(triangles):
+        triangles = np.unique(np.sort(triangles, axis=1), axis=0)
+    return triangles
 
 
 def curve_slice_mesh(
@@ -219,32 +260,117 @@ def curve_slice_mesh(
         finite &= np.abs(b_v - b_center) <= b_radius
     good_v = finite & np.repeat(inside_a, d)
 
-    # Grid triangles (two per cell)
-    idx = np.arange(N).reshape(n_grid, n_grid)
-    v00, v10, v01, v11 = idx[:-1, :-1].ravel(), idx[1:, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel()
-    grid_tris = np.concatenate([np.stack([v00, v10, v11], 1), np.stack([v00, v11, v01], 1)])
-
-    tris = []
     slope = np.where(np.isfinite(db), np.abs(db), np.inf).reshape(N, d)
-    for k in range(d):
-        n1, n2, n3 = grid_tris.T
-        b1 = roots[n1, k]
-        k2 = _nearest(roots[n2], b1)
-        k3 = _nearest(roots[n3], b1)
-        b2 = roots[n2, k2]
-        b3 = roots[n3, k3]
-        s_loc = np.maximum.reduce([slope[n1, k], slope[n2, k2], slope[n3, k3]])
-        thr = match_factor * h * np.sqrt(2.0) * (s_loc + 1e-3)
-        spread = np.maximum.reduce([np.abs(b1 - b2), np.abs(b1 - b3), np.abs(b2 - b3)])
-        vid = np.stack([n1 * d + k, n2 * d + k2, n3 * d + k3], 1)
-        ok = (spread < thr) & np.all(good_v[vid], axis=1)
-        tris.append(vid[ok])
-    triangles = np.concatenate(tris) if tris else np.zeros((0, 3), int)
-    if len(triangles):
-        triangles = np.unique(np.sort(triangles, axis=1), axis=0)
+    triangles = _lift_triangles(roots[..., None], slope, good_v, n_grid, h, match_factor)
     return CurveMesh(
         a=a_v, b=b_v, db=db, d2b=d2b, curvature=K, triangles=triangles,
         info=dict(deg_b=d, h=h, a_center=a_center, a_radius=a_radius),
+    )
+
+
+def _curve_curvature(dw: np.ndarray, d2w: np.ndarray) -> np.ndarray:
+    """Gaussian curvature of the graph ``a -> (a, w(a))`` in flat ``C^{K+1}``.
+
+    With ``f' = (1, w')`` and ``f'' = (0, w'')``:
+    ``K = -2 (|f'|^2 |f''|^2 - |<f', f''>|^2) / |f'|^6`` (for ``K = 1`` this is
+    ``-2 |b''|^2 / (1 + |b'|^2)^3``).
+    """
+    n1 = 1.0 + np.sum(np.abs(dw) ** 2, axis=-1)
+    n2 = np.sum(np.abs(d2w) ** 2, axis=-1)
+    ip = np.sum(np.conj(dw) * d2w, axis=-1)
+    with np.errstate(all="ignore"):
+        return -2.0 * np.maximum(n1 * n2 - np.abs(ip) ** 2, 0.0) / n1**3
+
+
+def system_slice_mesh(
+    manifold: Any,
+    Z_fixed: Sequence[complex] | np.ndarray,
+    a_index: int,
+    w_indices: Sequence[int],
+    solve: Any,
+    a_center: complex = 0.0,
+    a_radius: float = 1.5,
+    n_grid: int = 121,
+    display: int = 0,
+    w_center: Sequence[complex] | np.ndarray | None = None,
+    w_radius: float | None = None,
+    match_factor: float = 4.0,
+    newton_steps: int = 3,
+) -> CurveMesh:
+    """Triangulate a curve slice through a complete intersection of ``K`` equations.
+
+    Coordinate ``a_index`` is the free parameter ``a``. The ``K`` coordinates ``w_indices``
+    are the unknowns, and every other coordinate is held at ``Z_fixed``. ``K`` equations in
+    ``K + 1`` unknowns cut out a complex curve.
+
+    ``solve(a_grid) -> W (N, S, K)`` must return all ``S`` solutions ``w`` over each value
+    of ``a``, padded with ``nan``. It is manifold-specific; see ``manifolds/make_slices.py``
+    for Schoen and Tian-Yau. Everything else is generic:
+    * Newton polish of the full system ``manifold.eval``;
+    * ``w'`` from the implicit function theorem;
+    * ``w''`` by central differences of ``w'`` along the branch;
+    * Gaussian curvature of the curve in flat ``C^{K+1}``;
+    * the sheet triangulation.
+
+    The returned mesh shows ``b = w[display]``. ``info["W"]`` holds all unknowns and
+    ``info["Z"]`` the full coordinates of every vertex.
+    """
+    w_idx = np.asarray(w_indices, dtype=int)
+    Kq = len(w_idx)
+    Zf = np.asarray(Z_fixed, dtype=complex)
+    x = np.linspace(-a_radius, a_radius, n_grid)
+    h = float(x[1] - x[0])
+    XX, YY = np.meshgrid(x, x, indexing="ij")
+    a_grid = (a_center + XX + 1j * YY).reshape(-1)
+    W = np.asarray(solve(a_grid), dtype=complex)
+    N, S, _ = W.shape
+
+    def assemble(a: np.ndarray, w: np.ndarray) -> np.ndarray:
+        Z = np.broadcast_to(Zf, (len(a), len(Zf))).copy()
+        Z[:, a_index] = a
+        Z[:, w_idx] = w
+        return Z
+
+    def polish(a: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Newton on the full system; returns refined ``w`` and ``w' = dw/da``."""
+        w = w.copy()
+        for _ in range(newton_steps + 1):
+            P, dP = manifold.eval(assemble(a, w), deriv=True)
+            Jw = dP[:, :, w_idx]
+            with np.errstate(all="ignore"):
+                step = np.linalg.solve(Jw, -P[..., None])[..., 0] if len(w) else w
+            w = np.where(np.isfinite(step), w + step, w)
+        P, dP = manifold.eval(assemble(a, w), deriv=True)
+        with np.errstate(all="ignore"):
+            dw = np.linalg.solve(dP[:, :, w_idx], -dP[:, :, a_index][..., None])[..., 0]
+        return w, dw
+
+    a_v = np.repeat(a_grid, S)
+    w_v = W.reshape(-1, Kq)
+    fin = np.all(np.isfinite(w_v), axis=1)
+    dw_v = np.full_like(w_v, np.nan)
+    d2w_v = np.full_like(w_v, np.nan)
+    if np.any(fin):
+        with np.errstate(all="ignore"):
+            w_v[fin], dw_v[fin] = polish(a_v[fin], w_v[fin])
+            eps = 1e-5 * (1.0 + np.abs(a_v[fin]))
+            _, dwp = polish(a_v[fin] + eps, w_v[fin] + eps[:, None] * dw_v[fin])
+            _, dwm = polish(a_v[fin] - eps, w_v[fin] - eps[:, None] * dw_v[fin])
+            d2w_v[fin] = (dwp - dwm) / (2.0 * eps[:, None])
+    Kc = _curve_curvature(dw_v, d2w_v)
+
+    good_v = np.all(np.isfinite(w_v), axis=1) & np.all(np.isfinite(dw_v), axis=1)
+    good_v &= np.repeat(np.abs(a_grid - a_center) <= a_radius + 1e-12, S)
+    if w_radius is not None:
+        wc = np.zeros(Kq, complex) if w_center is None else np.asarray(w_center, complex)
+        with np.errstate(invalid="ignore"):
+            good_v &= np.max(np.abs(w_v - wc[None, :]), axis=1) <= w_radius
+    slope = np.where(good_v, np.linalg.norm(np.nan_to_num(dw_v, nan=np.inf), axis=1), np.inf).reshape(N, S)
+    triangles = _lift_triangles(w_v.reshape(N, S, Kq), slope, good_v, n_grid, h, match_factor)
+    return CurveMesh(
+        a=a_v, b=w_v[:, display], db=dw_v[:, display], d2b=d2w_v[:, display], curvature=Kc,
+        triangles=triangles,
+        info=dict(sheets=S, h=h, a_center=a_center, a_radius=a_radius, W=w_v, dW=dw_v, Z=assemble(a_v, w_v)),
     )
 
 

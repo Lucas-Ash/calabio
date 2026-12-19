@@ -32,6 +32,12 @@ All notable changes to `calabio` are recorded here. The format follows
   conifold neck pinching as $\psi \to 1$ (with an animated GIF), bicubic and tetraquadric
   elliptic fibres, and the toric $\mathbb{P}_{11222}[8]$ and $\mathbb{P}_{11169}[18]$.
   Regenerate them with `python manifolds/make_slices.py`.
+- `calabio.plotting.slices.system_slice_mesh`: curve slices through complete intersections
+  of any codimension. It needs a per-manifold all-solutions callback, then does Newton polish
+  of the full system, implicit derivatives, and Gaussian curvature of the curve in flat
+  $\mathbb{C}^{K+1}$. It produces the new `manifolds/09_schoen_slice.png` (2 equations, 3 sheets)
+  and `manifolds/10_tian_yau_slice.png` (3 equations, 9 sheets). `make_slices.py --only ...`
+  regenerates single figures.
 
 ### Fixed
 - Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
