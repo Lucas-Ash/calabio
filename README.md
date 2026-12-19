@@ -27,7 +27,8 @@ calabio/
 │   ├── geometry/                   # General CICYs, free quotients, native smooth ToricCYs, adaptive sampling
 │   ├── io/                         # Provenance-stamped HDF5 point clouds, SafeTensors checkpoints, portable point sets / cymetric interop
 │   ├── metrics/                    # Algebraic+Donaldson, PhiNetworkMetric, HybridMetric, DirectMetric, verify_metric,
-│   │                               #   amortized ConditionalPhiNetworkMetric g(z; t, psi), continuation & stability walls
+│   │                               #   amortized ConditionalPhiNetworkMetric g(z; t, psi), continuation & stability walls,
+│   │                               #   near-conifold throat metrics, amortized non-abelian HYM H(z; t)
 │   ├── bases/                      # ProductBasis, orthonormalized TensorBasis, & EquivariantBasis
 │   ├── operators/                  # Geometry, scalar/Hodge/bundle Dolbeault Laplacians, GPU LOBPCG, abelian & SU(r) HYM
 │   ├── bundles/                    # VectorBundle (LineBundleSum, TangentBundle, Monad, Extension), cohomology, Yukawas
@@ -105,6 +106,8 @@ Generated live visual QA graphs in `figures/qa/`:
 18. `qa_18_phase6_nonabelian_yukawa_budget.png` — Non-abelian Yukawa couplings and their error budget.
 19. `qa_19_phase7_amortized_moduli_metrics.png` — Amortized FiLM-conditioned $\Phi$-network along the tetraquadric slope-zero curve $\tau\in[0.4,2.5]$: training history, zero-shot vs 10-step L-BFGS adapted $\sigma$ at unseen $\tau$, pseudo-arclength continuation and the Kähler-cone wall.
 20. `qa_20_phase7_moduli_scan_and_pheno.png` — Jackknifed $\hat m_{KK}(\tau)$ and $\sigma_i(Y)$ scans with error bands, exact $\tau\leftrightarrow 1/\tau$ symmetry, Dwork quintic large-complex-structure $\zeta(3)\chi$ correction, and CKM/PMNS flavour observables exported as JSON/SLHA GUT boundary conditions.
+21. `qa_21_conifold_ricci_flat.png` — Ricci-flat Dwork quintic metrics as $\psi \to 1$ (`scripts/study_conifold_metric.py`): tip curvature $\propto (1-\psi)^{-0.663\pm0.008}$ vs the deformed-conifold prediction $-2/3$ (Fubini–Study: $-1$), throat profiles and Ricci-flatness in bulk and throats.
+22. `qa_22_amortized_nonabelian_hym.png` — One moduli-conditioned network for the HYM metric of the bicubic $SU(3)$ monad at every Kähler class (`scripts/benchmark_amortized_nonabelian_hym.py`): zero-shot vs dedicated vs fixed-$\tau$ models, with exact $\det$/covariance/scale invariance.
 
 ## Exercises & CLI Workflows
 

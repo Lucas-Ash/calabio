@@ -91,6 +91,7 @@ nav:
       - Benchmark suite: benchmarks/index.md
       - Community benchmark protocol: benchmarks/protocol.md
       - Literature benchmark report: reports/literature_benchmark_report.md
+      - Conifold metrics & non-abelian HYM across moduli: reports/conifold_and_nonabelian_moduli_report.md
       - Phase 7 accuracy-gate report: reports/phase7_accuracy_gate_report.md
   - API reference:
       - geometry: api/geometry.md

@@ -161,7 +161,7 @@ def test_conditional_model_is_identity_conditioned_at_init(bicubic_setup) -> Non
     H_b = base.eval_on_stencil(ds, slice(0, 40))
     for c in ([0.3, -0.3], [-0.5, 0.5]):
         H_c = cond.eval_on_stencil_at(ds, slice(0, 40), c)
-        assert float((H_c - H_b).abs().max()) < 1e-13
+        assert float((H_c - H_b).detach().abs().max()) < 1e-13
     with pytest.raises(RuntimeError):
         cond.eval_on_stencil(ds, slice(0, 4))
 

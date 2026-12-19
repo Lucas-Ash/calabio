@@ -7,6 +7,31 @@ All notable changes to `calabio` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `calabio.metrics.conifold`: Ricci-flat metrics near the conifold point of the Dwork quintic.
+  - `ThroatFeatureMap`: spectral features plus $(s+\delta^2)^{1/3}$ of the normal-bundle
+    coordinate $s$, the squared distance to a node, with analytic jets.
+  - `dwork_conifold_nodes` and `sample_throat_points`: unweighted collocation points in the
+    125 throats.
+  - `train_conifold_metric` and `conifold_diagnostics`: the pointwise log-Monge–Ampère equation
+    imposed on throat points, with a throat $\sigma$ reported alongside the bulk $\sigma$.
+
+  `PhiNetworkMetric` now accepts a custom `features=` map. `scripts/study_conifold_metric.py`
+  walks $\psi = 0.9 \to 0.999$. The tip curvature scales as $(1-\psi)^{-0.663\pm0.008}$,
+  against the deformed-conifold prediction $-2/3$; Fubini–Study gives $-1.003\pm0.001$ (QA-21,
+  also `manifolds/11_conifold_ricci_flat_curvature.png`).
+- `calabio.metrics.verify.riemann_invariants`: pointwise $|Rm|$, Ricci scalar and $|Ric|$ by exact
+  nested autograd.
+- `calabio.metrics.amortized_hym_nonabelian`: non-abelian HYM metrics across moduli. It provides
+  `ConditionalNonAbelianHYMModel` (a FiLM-conditioned `NonAbelianHYMModel`),
+  `AmortizedNonAbelianHYMDataset`, `train_amortized_nonabelian_hym` (pseudo-Huber by default),
+  `amortized_nonabelian_diagnostics`, `adapt_nonabelian_hym_to_moduli` and
+  `amortized_background_metric`.
+  - **Exact at every moduli point:** $\det H = \det H_0$, patch/pivot covariance, and
+    $H(\lambda t) = H(t)$.
+  - **Accuracy:** on the bicubic $SU(3)$ monad, zero-shot at unseen Kähler classes lands within
+    0.3–3.1% of dedicated per-class models (`scripts/benchmark_amortized_nonabelian_hym.py`,
+    QA-22).
+- `docs/reports/conifold_and_nonabelian_moduli_report.md`.
 - `calabio.geometry.line_roots`: a shared line-root solver (FFT + companion eigenvalues,
   then Aberth refinement on the exact polynomial). The toric sampler, the CICY samplers
   (`general`, Schoen, Tian–Yau, tetraquadric) and the general K = 1 slice solver now all use it.
@@ -56,6 +81,7 @@ All notable changes to `calabio` are recorded here. The format follows
   are correlated.
 
 ### Tests
+- `tests/test_conifold_and_amortized_nonabelian.py`: Fubini–Study $\mathbb{CP}^3$ curvature, the Dwork nodes, throat feature jets and invariance, the tip scalings, and the exact structure of the conditional non-abelian model. The two training tests are marked `slow`.
 - `test_toric_line_roots_lie_on_hypersurface_before_polish`: unpolished roots on the
   degree-24 chart must lie within $10^{-8}$ of $X$. The old sampler reached 0.2.
 - `test_non_unimodular_toric_volume_unbiased` (slow tier): batched volume check on
