@@ -40,6 +40,10 @@ from .representatives import (
     verify_dbar_closure,
 )
 from .yukawas import (
+    calibrate_residue_yukawa,
+    monad_map_zeros,
+    monad_residue_yukawa,
+    residue_functional_from_zeros,
     field_metric,
     holomorphic_yukawa,
     inv_sqrt,
@@ -89,6 +93,10 @@ __all__ = [
     "hP1",
     "harmonic_projection",
     "holomorphic_yukawa",
+    "monad_residue_yukawa",
+    "monad_map_zeros",
+    "residue_functional_from_zeros",
+    "calibrate_residue_yukawa",
     "inv_sqrt",
     "kappa_coeffs",
     "line_bundle_representatives",

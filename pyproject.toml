@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,9 @@ name = "calabio"
 version = "0.9.0"
 description = "Numerical Calabi-Yau metrics, differential operators, HYM bundles, physical Yukawa couplings, amortized moduli-space learning and phenomenology export on CICYs."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Lucas Ash" }]
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -90,4 +93,6 @@ files = [
     "src/calabio/metrics/conifold.py",
     "src/calabio/metrics/amortized_hym_nonabelian.py",
     "src/calabio/metrics/optimal_algebraic.py",
+    "src/calabio/metrics/periods.py",
+    "src/calabio/pheno/hierarchies.py",
 ]

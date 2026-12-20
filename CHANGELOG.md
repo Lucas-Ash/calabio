@@ -7,6 +7,8 @@ All notable changes to `calabio` are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- MIT licence (`LICENSE`); SPDX `license = "MIT"` in `pyproject.toml` (build backend now
+  `setuptools>=77` for PEP 639 metadata) and `license: MIT` in `CITATION.cff`.
 - `calabio.metrics.conifold`: Ricci-flat metrics near the conifold point of the Dwork quintic.
   - `ThroatFeatureMap`: spectral features plus $(s+\delta^2)^{1/3}$ of the normal-bundle
     coordinate $s$, the squared distance to a node, with analytic jets.
@@ -63,6 +65,48 @@ All notable changes to `calabio` are recorded here. The format follows
   $\mathbb{C}^{K+1}$. It produces the new `manifolds/09_schoen_slice.png` (2 equations, 3 sheets)
   and `manifolds/10_tian_yau_slice.png` (3 equations, 9 sheets). `make_slices.py --only ...`
   regenerates single figures.
+- `calabio.metrics.periods`: exact periods of the mirror quintic (Dwork family). It provides
+  the Frobenius basis to $O(\epsilon^3)$ for $|z| < 0.9\,z_c$ and Picard–Fuchs continuation
+  around the conifold, together with:
+  - the integral symplectic periods $(F_0, F_1, X^0, X^1)$ and $e^{-K}$ (`dwork_periods`,
+    `dwork_kahler_potential`, `integral_periods`, `kahler_metric_matrix`);
+  - the Weil–Petersson metric, the BPS masses $m_{D6}$ and $m_{D0}$ (`dwork_wp_metric`), the
+    Gaussian curvature (`dwork_wp_curvature`) and geodesic distance along the real line with an
+    analytic conifold tail (`dwork_wp_distance`);
+  - the conifold monodromy (`dwork_conifold_monodromy`): rank one, with vanishing cycle $F_0$ to
+    $4\times10^{-12}$.
+- `scripts/study_sdc_conifold.py`: the Swampland Distance Conjecture near the conifold (QA-23).
+  - The conifold lies at finite WP distance ($0.401$ from $\psi = 2$).
+  - The log coefficient of $g_{\psi\bar\psi}$ matches $|F_0'|^2/(\pi e^{-K})$ to 0.1%.
+  - The LCS D0 tower decays at rate $1.2260 \to \sqrt{3/2}$, against the sharpened bound
+    $1/\sqrt2$.
+  - The moduli-space curvature runs from $+\infty$ at the conifold to $-2/3$ at LCS.
+  - The library's Monte Carlo $\int|\Omega|^2$ is proportional to the exact $e^{-K}$ through the
+    conifold ($\chi^2 = 2.7/10$).
+  - Internally, the tip curvature of the learned Ricci-flat metric diverges while the KK scale
+    $\lambda_1$ stays flat at about 39.5.
+
+  `data/models/conifold/` holds the seven conifold metric models that the study loads.
+- `calabio.bundles.yukawas`: exact $\mathbf{27}^3$ couplings of $SU(3)$ monads
+  $0\to V\to B\to\mathcal{O}(c)\to0$.
+  - `monad_residue_yukawa`: $\lambda_{IJK} = \ell(a_Ia_Ja_K)$, where $\ell$ is the socle functional
+    of $\mathbb{C}[x]/(f_i, p)$ in degree $3c$.
+  - `monad_map_zeros` and `residue_functional_from_zeros`: an independent cross-check by global
+    residues at the common zeros of the monad map.
+  - `calibrate_residue_yukawa`: fits the overall constant against Monte Carlo.
+
+  On the bicubic monad, 33 of 33 zeros are found and the two routes agree to $10^{-9}$. The Monte
+  Carlo 27³ integral is noise-dominated even at $10^4$–$10^6$ points, which
+  `scripts/validate_monad_residue_yukawa.py` quantifies by projection onto the residue tensor and
+  onto null tensors.
+- `calabio.pheno.hierarchies`: Higgs-induced mass spectra of a $\mathbf{27}^3$ tensor
+  (`higgs_mass_spectrum`, `dominant_higgs_direction`, `random_higgs_spectra`,
+  `optimize_higgs_hierarchy`) and order-of-magnitude Standard-Model bands
+  (`SM_LOG10_RATIO_BANDS`).
+- `scripts/study_monad_mass_hierarchies.py`: generation hierarchies of the bicubic $SU(3)$ monad
+  across Kähler moduli (QA-24). It uses exact couplings, the amortized HYM metric, and harmonic
+  representatives, with jackknife errors.
+- `scripts/plot_sdc_and_hierarchies.py` and `docs/reports/sdc_and_mass_hierarchies_report.md`.
 
 ### Fixed
 - Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
@@ -81,6 +125,7 @@ All notable changes to `calabio` are recorded here. The format follows
   are correlated.
 
 ### Tests
+- `tests/test_periods_residue_yukawa_hierarchies.py` (10 tests): the LCS limit of the exact periods, series/ODE agreement, conifold monodromy and the vanishing of $F_0$, the WP log coefficient, curvature signs, exactness of the residue Yukawa against point residues, rejection of unsupported bundles, and the Higgs spectra and optimizer.
 - `tests/test_conifold_and_amortized_nonabelian.py`: Fubini–Study $\mathbb{CP}^3$ curvature, the Dwork nodes, throat feature jets and invariance, the tip scalings, and the exact structure of the conditional non-abelian model. The two training tests are marked `slow`.
 - `test_toric_line_roots_lie_on_hypersurface_before_polish`: unpolished roots on the
   degree-24 chart must lie within $10^{-8}$ of $X$. The old sampler reached 0.2.

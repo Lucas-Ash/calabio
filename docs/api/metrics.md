@@ -83,3 +83,9 @@
 ::: calabio.metrics.moduli.weil_petersson_distance
 
 ::: calabio.metrics.moduli.dwork_lcs_asymptotics
+
+## Exact periods of the Dwork quintic (SDC near the conifold)
+
+::: calabio.metrics.periods
+    options:
+      members: [dwork_periods, dwork_kahler_potential, dwork_wp_metric, dwork_wp_curvature, dwork_wp_distance, dwork_conifold_monodromy, integral_periods, kahler_metric_matrix]

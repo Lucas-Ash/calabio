@@ -1,0 +1,27 @@
+{
+ "config": {
+  "chunks": 40,
+  "chunk_samples": 16000,
+  "n_null": 3,
+  "seed": 0,
+  "threads": 4,
+  "quick": false,
+  "out": "data/benchmarks/pheno/monad_residue_validation.json"
+ },
+ "n_points": 1920000,
+ "kappa_re": -63.305373208230485,
+ "kappa_im": -66.3787032501818,
+ "kappa_se": 85.4233716602586,
+ "significance": 1.0737838491149017,
+ "null_z": [
+  0.5980903575202821,
+  1.167220613353712,
+  1.3744489741390058
+ ],
+ "null_over_res": [
+  0.025238994552673186,
+  0.10392659985341378,
+  0.09934691582769598
+ ],
+ "time": 4123.1573351729985
+}

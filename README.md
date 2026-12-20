@@ -14,8 +14,7 @@ Numerical Calabi-Yau metrics, differential operators, Hermitian-Yang-Mills (HYM)
 - **Citing:** [`CITATION.cff`](CITATION.cff); JOSS draft in [`paper/`](paper/paper.md).
 - **Contributing:** [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [benchmark protocol](docs/benchmarks/protocol.md).
 
-> **Licence:** no licence has been chosen yet. Until a `LICENSE` file is added, the code is not
-> open source in the legal sense. A licence is required for the PyPI release and the JOSS submission.
+> **Licence:** MIT; see [`LICENSE`](LICENSE).
 
 ## Repository Layout
 
@@ -40,6 +39,7 @@ calabio/
 ├── scripts/                        # Thin CLI wrappers, benchmark/figure scripts, build_model_zoo.py
 ├── data/
 │   ├── reference_results/          # Original reference JSON outputs (QA regression baselines)
+│   ├── models/                     # Small trained models needed to reproduce committed studies (conifold metrics)
 │   └── benchmarks/                 # Literature data, benchmark results and baselines/ for calabio-bench
 ├── docs/                           # MkDocs site: guides, conventions, benchmark protocol, reports, API
 ├── tutorials/                      # Five Jupyter tutorials (fast CPU mode via CALABIO_TUTORIAL_FAST=1)
@@ -108,6 +108,8 @@ Generated live visual QA graphs in `figures/qa/`:
 20. `qa_20_phase7_moduli_scan_and_pheno.png` — Jackknifed $\hat m_{KK}(\tau)$ and $\sigma_i(Y)$ scans with error bands, exact $\tau\leftrightarrow 1/\tau$ symmetry, Dwork quintic large-complex-structure $\zeta(3)\chi$ correction, and CKM/PMNS flavour observables exported as JSON/SLHA GUT boundary conditions.
 21. `qa_21_conifold_ricci_flat.png` — Ricci-flat Dwork quintic metrics as $\psi \to 1$ (`scripts/study_conifold_metric.py`): tip curvature $\propto (1-\psi)^{-0.663\pm0.008}$ vs the deformed-conifold prediction $-2/3$ (Fubini–Study: $-1$), throat profiles and Ricci-flatness in bulk and throats.
 22. `qa_22_amortized_nonabelian_hym.png` — One moduli-conditioned network for the HYM metric of the bicubic $SU(3)$ monad at every Kähler class (`scripts/benchmark_amortized_nonabelian_hym.py`): zero-shot vs dedicated vs fixed-$\tau$ models, with exact $\det$/covariance/scale invariance.
+23. `qa_23_sdc_conifold.png` — Swampland Distance Conjecture on the mirror quintic (`scripts/study_sdc_conifold.py`, exact periods from `calabio.metrics.periods`): the conifold hypermultiplet becomes massless at finite Weil–Petersson distance $0.401$ from $\psi = 2$, $g_{\psi\bar\psi} \simeq A\log(1/|\psi-1|)$ with $A$ matching $|F_0'|^2/(\pi e^{-K})$ to 0.1%, the LCS D0 tower decays at rate $\sqrt{3/2}$ (bound $1/\sqrt2$), moduli-space curvature $+\infty$ at the conifold and $-2/3$ at LCS. Internally, the learned tip curvature diverges while the KK scale $\lambda_1$ stays flat.
+24. `qa_24_monad_mass_hierarchies.png` — Generation mass hierarchies of the bicubic $SU(3)$ monad across Kähler moduli (`scripts/study_monad_mass_hierarchies.py`): exact $\mathbf{27}^3$ couplings from the residue formula (`monad_residue_yukawa`), normalized with the amortized HYM metric and harmonic representatives; dominant, random and gradient-optimized Higgs directions vs Standard-Model orders of magnitude.
 
 ## Exercises & CLI Workflows
 

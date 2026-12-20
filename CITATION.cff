@@ -19,4 +19,4 @@ keywords:
   - Yukawa couplings
   - machine learning
   - PyTorch
-# license: to be chosen by the author (see README); add the SPDX identifier here once a LICENSE file exists.
+license: MIT

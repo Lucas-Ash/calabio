@@ -18,8 +18,8 @@ date: 15 December 2026
 bibliography: paper.bib
 ---
 
-<!-- DRAFT for the Journal of Open Source Software. Fill in the TODOs and the licence before
-submission. Build locally with the openjournals/inara Docker image. -->
+<!-- DRAFT for the Journal of Open Source Software. Fill in the TODOs before
+submission (calabio is MIT-licensed). Build locally with the openjournals/inara Docker image. -->
 
 # Summary
 

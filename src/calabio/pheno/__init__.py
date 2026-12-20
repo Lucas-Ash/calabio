@@ -1,5 +1,12 @@
 """Phase 7.2: phenomenological observables (flavor, KK scale, moduli sensitivity) & RGE export."""
 from .export import GUTBoundaryConditions, read_slha, yukawas_from_slha
+from .hierarchies import (
+    SM_LOG10_RATIO_BANDS,
+    dominant_higgs_direction,
+    higgs_mass_spectrum,
+    optimize_higgs_hierarchy,
+    random_higgs_spectra,
+)
 from .observables import (
     ckm_matrix,
     diagonalize_mass_matrix,
@@ -22,6 +29,11 @@ from .observables import (
 
 __all__ = [
     "GUTBoundaryConditions",
+    "SM_LOG10_RATIO_BANDS",
+    "dominant_higgs_direction",
+    "higgs_mass_spectrum",
+    "optimize_higgs_hierarchy",
+    "random_higgs_spectra",
     "ckm_matrix",
     "diagonalize_mass_matrix",
     "effective_mass_matrix",

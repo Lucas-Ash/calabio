@@ -71,6 +71,14 @@ from .neural import (
     local_wirtinger_hessian,
 )
 from .optimal_algebraic import algebraic_metric_fn, fit_optimal_algebraic_metric
+from .periods import (
+    dwork_conifold_monodromy,
+    dwork_kahler_potential,
+    dwork_periods,
+    dwork_wp_curvature,
+    dwork_wp_distance,
+    dwork_wp_metric,
+)
 from .optimizer import diagnostics, export_metric, optimize
 from .trainer import (
     NeuralMetricDataset,
@@ -94,6 +102,12 @@ from .conifold import (
 # it depends on ``calabio.operators``, which itself imports this package.
 
 __all__ = [
+    "dwork_conifold_monodromy",
+    "dwork_kahler_potential",
+    "dwork_periods",
+    "dwork_wp_curvature",
+    "dwork_wp_distance",
+    "dwork_wp_metric",
     "AmortizedHYMDataset",
     "ConditionalHYMPotential",
     "adapt_hym_to_moduli",
