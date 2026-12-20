@@ -95,4 +95,6 @@ files = [
     "src/calabio/metrics/optimal_algebraic.py",
     "src/calabio/metrics/periods.py",
     "src/calabio/pheno/hierarchies.py",
+    "src/calabio/geometry/local_charts.py",
+    "src/calabio/bundles/equivariant.py",
 ]

@@ -26,6 +26,13 @@ from .cicy import (
     tian_yau,
 )
 from .general_sampler import sample_general_cicy, valid_slice_patterns
+from .local_charts import (
+    COORDINATE_MEASURE,
+    HypersurfaceGraphChart,
+    MultiScaleGaussian,
+    chart_density,
+    sampler_density,
+)
 from .importance import (
     ess_diagnostics,
     make_adaptive_toric_points,
@@ -37,6 +44,7 @@ from .quotients import (
     DiscreteSymmetry,
     EquivariantBasis,
     bicubic_z3,
+    bicubic_z3xz3,
     check_omega_invariance,
     equivariant_cicy,
     make_quotient_points,
@@ -68,6 +76,11 @@ from .toric import (
 )
 
 __all__ = [
+    "COORDINATE_MEASURE",
+    "HypersurfaceGraphChart",
+    "MultiScaleGaussian",
+    "chart_density",
+    "sampler_density",
     "CICY",
     "CICY_CATALOG",
     "p5_33_mirror",
@@ -81,6 +94,7 @@ __all__ = [
     "permute_factor_points",
     "symmetric_tetraquadric",
     "bicubic_z3",
+    "bicubic_z3xz3",
     "check_omega_invariance",
     "cicy_five_p1",
     "cicy_p1_p1_p2",

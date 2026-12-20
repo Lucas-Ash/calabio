@@ -148,3 +148,89 @@ def test_optimize_higgs_hierarchy_beats_random():
     ms = random_higgs_spectra(Y, 300, seed=0)
     rand_score = np.minimum(np.log(ms[:, 0] / ms[:, 1]), np.log(ms[:, 1] / ms[:, 2]))
     assert best["score"] > np.quantile(rand_score, 0.9)
+
+
+# ----------------------------------------------------------------------------
+# Gopakumar-Vafa invariants from the B-model (exact rational arithmetic)
+# ----------------------------------------------------------------------------
+
+
+def test_quintic_gv_invariants_match_literature():
+    from calabio.metrics import hypergeometric_gv_invariants
+
+    gv = hypergeometric_gv_invariants("quintic", max_degree=5)
+    assert gv["gv"] == [2875, 609250, 317206375, 242467530000, 229305888887625]  # Candelas et al. 1991
+    assert gv["integral"]
+
+
+@pytest.mark.parametrize(
+    "model, n12",
+    [("sextic", (7884, 6028452)), ("octic", (29504, 128834912)), ("decantic", (231200, 12215785600))],
+)
+def test_one_parameter_hypersurface_gv_invariants(model, n12):
+    from calabio.metrics import hypergeometric_gv_invariants
+
+    gv = hypergeometric_gv_invariants(model, max_degree=3)
+    assert tuple(gv["gv"][:2]) == n12  # Klemm-Theisen / Font 1992
+    assert gv["integral"]
+
+
+def test_instanton_expansion_reproduces_dwork_prepotential():
+    """``F_1 / X^0`` of the integral periods equals the classical prepotential plus the GV instanton sum."""
+    from calabio.metrics import hypergeometric_gv_invariants
+
+    def li2(x: complex) -> complex:
+        return complex(sum(x**k / k**2 for k in range(1, 400)))
+
+    gv = hypergeometric_gv_invariants("quintic", max_degree=8)["gv"]
+    psi = 1.5
+    P = dwork_periods([psi])
+    I = integral_periods(P["w"])
+    X0, X1, F1 = I["X0"][0], I["X1"][0], I["F1"][0]
+    t = X1 / X0
+    q = np.exp(2j * np.pi * t)
+    inst = sum(n * d * li2(q**d) for d, n in enumerate(gv, start=1))
+    pred = -2.5 * t**2 - 5.5 * t + 25.0 / 12.0 - inst / (2j * np.pi) ** 2
+    assert abs(F1 / X0 - pred) < 1e-8
+
+
+# ----------------------------------------------------------------------------
+# volume form of a monad bundle (globality of the eps-contracted 27^3 integrand)
+# ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("which", ["bicubic", "quintic_euler"])
+def test_monad_fiber_volume_makes_eps_density_pivot_independent(which):
+    import torch
+
+    from calabio.bundles import monad_representatives
+    from calabio.bundles.definitions import bicubic_su3_monad, quintic_euler_su3_monad
+    from calabio.geometry.catalog import bicubic, fermat_quintic
+    from calabio.geometry.sampling import make_points
+
+    if which == "bicubic":
+        cy = bicubic()
+        mon = bicubic_su3_monad(cy)
+    else:
+        cy = fermat_quintic(psi=0.3)
+        mon = quintic_euler_su3_monad(cy)  # r_C = 2
+    pts = make_points(cy, "auto", 40, np.random.default_rng(0))
+    r0 = monad_representatives(mon, pts["Z"], pts["J"], device="cpu", max_modes=3)
+    p1, f1 = mon.choose_pivots(torch.from_numpy(pts["Z"]), rank_choice=1)
+    r1 = monad_representatives(
+        mon, pts["Z"], pts["J"], coker_data=r0["coker_data"], piv=p1.numpy(), free=f1.numpy(), device="cpu"
+    )
+    eps = np.zeros((3, 3, 3))
+    for a, b, c, s in ((0, 1, 2, 1), (1, 2, 0, 1), (2, 0, 1, 1), (0, 2, 1, -1), (2, 1, 0, -1), (1, 0, 2, -1)):
+        eps[a, b, c] = s
+
+    def dens(r):
+        nu = r["nu0"]
+        return np.einsum("xyz,abc,nxa,nyb,nzc->n", eps, eps, nu[..., 0], nu[..., 1], nu[..., 2])
+
+    changed = np.any(r0["piv"] != r1["piv"], axis=1)
+    assert changed.sum() > 10
+    d0, d1 = dens(r0)[changed], dens(r1)[changed]
+    w0, w1 = d0 * r0["fiber_volume"][changed], d1 * r1["fiber_volume"][changed]
+    assert np.max(np.abs(w0 - w1) / np.abs(w0)) < 1e-9  # a global form once Omega_V is included
+    assert np.max(np.abs(d0 - d1) / np.abs(d0)) > 1e-2  # ... and not without it

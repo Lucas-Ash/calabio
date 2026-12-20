@@ -8,6 +8,8 @@
 
 ::: calabio.bundles.yukawas.nonabelian_holomorphic_yukawa
 
+::: calabio.bundles.representatives.monad_fiber_volume
+
 ::: calabio.bundles.yukawas.monad_residue_yukawa
 
 ::: calabio.bundles.yukawas.calibrate_residue_yukawa
@@ -23,3 +25,9 @@
 ::: calabio.bundles.yukawas.yukawa_error_budget
 
 ::: calabio.bundles.yukawas.verify_yukawa_symmetry
+
+## Three-family monads on free quotients
+
+::: calabio.bundles.equivariant
+    options:
+      members: [positive_monad_search, LinearGroup, section_action, equivariant_monad, invariant_monad_cohomology, monad_surjectivity]

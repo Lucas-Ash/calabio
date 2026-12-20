@@ -1,0 +1,127 @@
+{
+ "config": {
+  "psi": [
+   1.1,
+   1.05,
+   1.02,
+   1.01,
+   1.005,
+   1.002,
+   1.001
+  ],
+  "command": "scripts/study_conifold_metric.py --psi 1.1 1.05 1.02 1.01 1.005 1.002 1.001 --threads 2 --save-models data/models/conifold"
+ },
+ "provenance": "per-psi records reconstructed from the run log (the run crashed in the final slope fit for psi > 1, since fixed; models were saved)",
+ "records": [
+  {
+   "psi": 1.1,
+   "one_minus_psi": -0.10000000000000009,
+   "sigma": 0.043,
+   "sigma_FS": 0.315,
+   "sigma_throat": 0.0758,
+   "sigma_throat_FS": 0.903,
+   "s_tip": 0.03663,
+   "rm_tip_cy": 110.2,
+   "rm_tip_fs": 462.9,
+   "ric_over_rm_tip": 0.369,
+   "time": 1741.0
+  },
+  {
+   "psi": 1.05,
+   "one_minus_psi": -0.050000000000000044,
+   "sigma": 0.0328,
+   "sigma_FS": 0.331,
+   "sigma_throat": 0.0654,
+   "sigma_throat_FS": 0.925,
+   "s_tip": 0.01902,
+   "rm_tip_cy": 154.9,
+   "rm_tip_fs": 850.0,
+   "ric_over_rm_tip": 0.119,
+   "time": 2819.0
+  },
+  {
+   "psi": 1.02,
+   "one_minus_psi": -0.020000000000000018,
+   "sigma": 0.0303,
+   "sigma_FS": 0.333,
+   "sigma_throat": 0.0514,
+   "sigma_throat_FS": 0.939,
+   "s_tip": 0.007829,
+   "rm_tip_cy": 292.7,
+   "rm_tip_fs": 1980.9,
+   "ric_over_rm_tip": 0.174,
+   "time": 3232.0
+  },
+  {
+   "psi": 1.01,
+   "one_minus_psi": -0.010000000000000009,
+   "sigma": 0.0286,
+   "sigma_FS": 0.337,
+   "sigma_throat": 0.0447,
+   "sigma_throat_FS": 0.945,
+   "s_tip": 0.003939,
+   "rm_tip_cy": 463.5,
+   "rm_tip_fs": 3913.9,
+   "ric_over_rm_tip": 0.091,
+   "time": 2557.0
+  },
+  {
+   "psi": 1.005,
+   "one_minus_psi": -0.004999999999999893,
+   "sigma": 0.0247,
+   "sigma_FS": 0.324,
+   "sigma_throat": 0.0365,
+   "sigma_throat_FS": 0.953,
+   "s_tip": 0.001972,
+   "rm_tip_cy": 771.8,
+   "rm_tip_fs": 7745.0,
+   "ric_over_rm_tip": 0.06,
+   "time": 1812.0
+  },
+  {
+   "psi": 1.002,
+   "one_minus_psi": -0.0020000000000000018,
+   "sigma": 0.022,
+   "sigma_FS": 0.321,
+   "sigma_throat": 0.0281,
+   "sigma_throat_FS": 0.962,
+   "s_tip": 0.000796,
+   "rm_tip_cy": 1435.3,
+   "rm_tip_fs": 18992.1,
+   "ric_over_rm_tip": 0.045,
+   "time": 1872.0
+  },
+  {
+   "psi": 1.001,
+   "one_minus_psi": -0.0009999999999998899,
+   "sigma": 0.0209,
+   "sigma_FS": 0.318,
+   "sigma_throat": 0.0256,
+   "sigma_throat_FS": 0.96,
+   "s_tip": 0.0003979,
+   "rm_tip_cy": 2227.9,
+   "rm_tip_fs": 37946.8,
+   "ric_over_rm_tip": 0.078,
+   "time": 3158.0
+  }
+ ],
+ "fits": {
+  "rm_tip_fs_exponent": [
+   -0.960931427594654,
+   0.008673870514305782
+  ],
+  "rm_tip_cy_exponent": [
+   -0.6675309094795355,
+   0.011061028512983424
+  ],
+  "s_tip_exponent": [
+   0.9839637708831486,
+   0.003828271406859667
+  ],
+  "predicted": {
+   "rm_tip_fs": -1.0,
+   "rm_tip_cy": -0.6666666666666666,
+   "s_tip": 1.0
+  }
+ }
+}

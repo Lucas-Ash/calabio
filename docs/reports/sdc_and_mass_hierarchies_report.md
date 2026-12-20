@@ -209,6 +209,14 @@ test the algebra, not the integral. The agreement with
 $\int\Omega\wedge\operatorname{tr}\nu^3$ for the library's own representatives rests on the
 residue theorem, because Monte Carlo cannot resolve it (below).
 
+!!! warning "Superseded by the follow-up report"
+    The Monte Carlo below used an integrand **without the fiber volume form $\Omega_V$** of the
+    monad, so it was not a global form. The fix is `monad_fiber_volume`. With it, and with
+    importance sampling around the near-zeros of the monad map, the Monte Carlo reproduces
+    $\lambda_{\text{res}}$ at $23\sigma$ (cosine $0.995$). See
+    [the follow-up report](caveats_followup_report.md), section 2.
+    The hierarchies in this report use the exact residue tensor and are unaffected.
+
 The exact route matters here. The Monte Carlo integral of $\Omega\wedge\nu_I\wedge\nu_J\wedge\nu_K$
 is heavy-tailed. At the study's 15,000 points it has signal-to-noise $0.50$.
 `validate_monad_residue_yukawa.py` projects $\lambda_{\text{MC}}$ onto $\lambda_{\text{res}}$ and

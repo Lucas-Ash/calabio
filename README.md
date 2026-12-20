@@ -110,6 +110,18 @@ Generated live visual QA graphs in `figures/qa/`:
 22. `qa_22_amortized_nonabelian_hym.png` — One moduli-conditioned network for the HYM metric of the bicubic $SU(3)$ monad at every Kähler class (`scripts/benchmark_amortized_nonabelian_hym.py`): zero-shot vs dedicated vs fixed-$\tau$ models, with exact $\det$/covariance/scale invariance.
 23. `qa_23_sdc_conifold.png` — Swampland Distance Conjecture on the mirror quintic (`scripts/study_sdc_conifold.py`, exact periods from `calabio.metrics.periods`): the conifold hypermultiplet becomes massless at finite Weil–Petersson distance $0.401$ from $\psi = 2$, $g_{\psi\bar\psi} \simeq A\log(1/|\psi-1|)$ with $A$ matching $|F_0'|^2/(\pi e^{-K})$ to 0.1%, the LCS D0 tower decays at rate $\sqrt{3/2}$ (bound $1/\sqrt2$), moduli-space curvature $+\infty$ at the conifold and $-2/3$ at LCS. Internally, the learned tip curvature diverges while the KK scale $\lambda_1$ stays flat.
 24. `qa_24_monad_mass_hierarchies.png` — Generation mass hierarchies of the bicubic $SU(3)$ monad across Kähler moduli (`scripts/study_monad_mass_hierarchies.py`): exact $\mathbf{27}^3$ couplings from the residue formula (`monad_residue_yukawa`), normalized with the amortized HYM metric and harmonic representatives; dominant, random and gradient-optimized Higgs directions vs Standard-Model orders of magnitude.
+25. `qa_25_residue_validation_and_scan.png`: An independent check of the exact $\mathbf{27}^3$ couplings, plus a holomorphic-only hierarchy scan.
+    - **Monte Carlo check** (`scripts/validate_monad_residue_yukawa.py`): importance sampling with a mixture density around the near-zeros of the monad map reproduces the residue tensor at $23\sigma$, with cosine $0.995$.
+    - **Hierarchy scan** (`scripts/scan_monad_holomorphic_hierarchies.py`): runs over complex structures and monad maps.
+    - **HYM robustness** (`scripts/study_hierarchy_hym_robustness.py`): the hierarchy ratios stay within one jackknife error as HYM training proceeds.
+26. `qa_26_conifold_calibration.png`: Enumerative checks and calibration at the conifold.
+    - **GV invariants:** the Gopakumar–Vafa invariants of the quintic, sextic, octic and decantic come out of the exact periods (`hypergeometric_gv_invariants`), and the instanton expansion matches to $10^{-11}$.
+    - **Vanishing $S^3$** (`scripts/study_conifold_sphere_volume.py`): the learned Ricci-flat metrics calibrate it to 0.3–2.6% up to $\psi = 1.001$, while Fubini–Study misses by $(\psi-1)^{-1/2}$.
+27. `qa_27_three_family_monad.png`: Three $\mathbf{16}$ families from an $SU(4)$ monad on Bicubic$/(\mathbb Z_3\times\mathbb Z_3)$ (`scripts/study_three_family_monad.py`, `calabio.bundles.equivariant`).
+    - **Topology survey:** checks every candidate bundle.
+    - **Freeness:** the group acts freely.
+    - **Bundle check:** the monad map is surjective, so $V$ is a vector bundle.
+    - **Cohomology:** computed character by character, with $\Gamma$-invariant harmonic family modes.
 
 ## Exercises & CLI Workflows
 

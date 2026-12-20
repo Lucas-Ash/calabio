@@ -105,6 +105,7 @@ def nonabelian_holomorphic_yukawa(
     *,
     contraction: str | np.ndarray = "eps3",
     sel: slice | np.ndarray = slice(None),
+    fiber_volume: np.ndarray | None = None,
 ) -> np.ndarray:
     """General non-abelian holomorphic Yukawa tensor ``lambda_IJK = int_X Omega ^ T(nu1_I ^ nu2_J ^ nu3_K)``.
 
@@ -122,6 +123,11 @@ def nonabelian_holomorphic_yukawa(
         Gauge-invariant fiber contraction tensor ``T_{abc}`` (e.g. ``eps_{abc}`` for ``SU(3)`` ``27^3``).
     sel : slice or index array, optional
         Point subset for jackknife/block error estimation.
+    fiber_volume : ``(n,)`` array, optional
+        Pointwise value of the holomorphic volume form of the bundle in the frame of ``nus``. For
+        monads pass ``monad_representatives(...)["fiber_volume"]``: their frames are pointwise kernel
+        frames, and ``eps_{abc}`` is a global holomorphic form only after this factor. Omit it for
+        frames that are already global (line bundles, trivialized ``det V``).
     """
     if len(nus) != 3:
         raise ValueError("Expected exactly 3 (0,1)-form arrays for trilinear Yukawa.")
@@ -143,6 +149,8 @@ def nonabelian_holomorphic_yukawa(
     h1, h2, h3 = int(n1.shape[3]), int(n2.shape[3]), int(n3.shape[3])
     v_s = geo.v[sel]
     pref = -1j * v_s * geo.Omega[sel] / geo.detg[sel] / float(v_s.sum())  # (m,)
+    if fiber_volume is not None:
+        pref = pref * np.asarray(fiber_volume)[sel]
 
     lam = np.zeros((h1, h2, h3), dtype=np.complex128)
     perms = [
@@ -176,7 +184,9 @@ def inv_sqrt(G: np.ndarray) -> np.ndarray:
 def physical_yukawa(lam: np.ndarray, Gs: Sequence[np.ndarray]) -> np.ndarray:
     """Canonically normalized physical Yukawa couplings ``Y_IJK``."""
     A = [inv_sqrt(G).T for G in Gs]
-    return np.einsum("ijk,iI,jJ,kK->IJK", lam, *A)
+    Y = np.einsum("ijk,iI->Ijk", lam, A[0])
+    Y = np.einsum("Ijk,jJ->IJk", Y, A[1])
+    return np.einsum("IJk,kK->IJK", Y, A[2])
 
 
 def yukawa_invariants(Y: np.ndarray) -> np.ndarray:
@@ -406,7 +416,9 @@ def monad_residue_yukawa(
     tri = E_c[:, None, None, :] + E_c[None, :, None, :] + E_c[None, None, :, :]
     flat = tri.reshape(-1, E_c.shape[1])
     T = np.array([ell[idx_top[tuple(int(x) for x in row)]] for row in flat]).reshape(n_c, n_c, n_c)
-    lam = np.einsum("abc,aI,bJ,cK->IJK", T, W, W, W)
+    lam = np.einsum("abc,aI->Ibc", T, W)
+    lam = np.einsum("Ibc,bJ->IJc", lam, W)
+    lam = np.einsum("IJc,cK->IJK", lam, W)
     return dict(
         **{"lambda": lam},
         socle_functional=ell,

@@ -88,4 +88,4 @@
 
 ::: calabio.metrics.periods
     options:
-      members: [dwork_periods, dwork_kahler_potential, dwork_wp_metric, dwork_wp_curvature, dwork_wp_distance, dwork_conifold_monodromy, integral_periods, kahler_metric_matrix]
+      members: [dwork_periods, dwork_kahler_potential, dwork_wp_metric, dwork_wp_curvature, dwork_wp_distance, dwork_conifold_monodromy, integral_periods, kahler_metric_matrix, hypergeometric_gv_invariants]

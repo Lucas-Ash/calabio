@@ -36,6 +36,7 @@ from .representatives import (
     dbar_primitive_P1_general,
     eval_primitive_general,
     line_bundle_representatives,
+    monad_fiber_volume,
     monad_representatives,
     verify_dbar_closure,
 )
@@ -100,6 +101,7 @@ __all__ = [
     "inv_sqrt",
     "kappa_coeffs",
     "line_bundle_representatives",
+    "monad_fiber_volume",
     "monad_representatives",
     "nonabelian_field_metric",
     "nonabelian_holomorphic_yukawa",

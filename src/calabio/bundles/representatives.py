@@ -344,8 +344,13 @@ def _monad_cokernel_basis(
     *,
     max_modes: int | None = None,
     tol: float = 1e-8,
+    section_bases: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Compute an explicit polynomial basis of ``H^1(X, V) ~= coker(H^0(X, B) -> H^0(X, C))``.
+
+    ``section_bases = (Q_B, Q_C)`` (orthonormal columns in the concatenated monomial-coefficient spaces of
+    ``B`` and ``C``) restricts both spaces to subspaces, e.g. one isotypic component of a ``Gamma``-action
+    (:mod:`calabio.bundles.equivariant`); the map must respect the restriction.
 
     Evaluates all holomorphic sections of ``B`` and ``C`` on ``Z_sample`` (points on ``X``,
     which automatically quotients out the defining ideal ``(P_1, ..., P_K)``!), finds the
@@ -385,6 +390,8 @@ def _monad_cokernel_basis(
             C_cols.append(vec.reshape(-1))
             C_meta.append((j, m_idx))
     A_C = np.stack(C_cols, axis=1)  # (n_use * r_C, n_C_sec)
+    if section_bases is not None:
+        A_C = A_C @ section_bases[1]  # columns: basis of the selected subspace
 
     # First reduce A_C to an independent basis of H^0(X, C) (quotienting out defining ideal on X!)
     U_c, s_c, Vh_c = np.linalg.svd(A_C, full_matrices=False)
@@ -404,6 +411,8 @@ def _monad_cokernel_basis(
             vec = f_i * M_b[:, m_idx : m_idx + 1]  # (n_use, r_C)
             im_cols.append(vec.reshape(-1))
     A_im = np.stack(im_cols, axis=1)  # (n_use * r_C, n_B_sec)
+    if section_bases is not None:
+        A_im = A_im @ section_bases[0]
 
     # Express image inside the orthonormal H^0(X, C) space: M_f = A_C_unit^dag @ A_im (rank_C, n_B_sec)
     M_f = A_C_unit.conj().T @ A_im
@@ -417,6 +426,8 @@ def _monad_cokernel_basis(
     # Since A_C @ (V_C_basis @ diag(1/s_c)) == A_C_unit, coefficient matrix is:
     #   W_coker = V_C_basis @ diag(1/s_c) @ U_coker, then re-normalize each column to unit norm!
     W_coker = (V_C_basis / s_c[:rank_C][None, :]) @ U_coker  # (n_C_sec, h1_coker)
+    if section_bases is not None:
+        W_coker = section_bases[1] @ W_coker  # back to the full C-monomial coefficient space
     # Re-orthonormalize columns in ambient C-monomial space for clean, sparse-friendly representation
     if h1_coker > 0:
         W_coker, _ = np.linalg.qr(W_coker)
@@ -432,6 +443,33 @@ def _monad_cokernel_basis(
         h1_coker=h1_coker,
         n_modes=int(W_coker.shape[1]),
     )
+
+
+def monad_fiber_volume(monad: MonadBundle, Z: np.ndarray, piv: np.ndarray, free: np.ndarray) -> np.ndarray:
+    """Holomorphic volume form of ``V`` in the pointwise kernel frame, ``Omega_V(k_1, ..., k_r)``.
+
+    For ``0 -> V -> B -f-> C -> 0`` with ``c_1(V) = 0``, ``det V = det B (x) det C^{-1}`` is trivial and
+    ``Omega_V(k_1..k_r) = Omega_B(k_1..k_r, e_piv) / Omega_C(f e_piv)``. In the frame of
+    :meth:`MonadBundle.holomorphic_kernel_frame_torch` (``K_free = 1``) this is
+    ``sign(free, piv) / det f_{:, piv}``: a homogeneous function of degree ``sum b - sum c = 0`` and
+    independent of the pivot choice when multiplied into ``eps_{abc} nu^a nu^b nu^c``. Without this factor
+    the ``eps``-contracted ``27^3`` integrand is not a global form. Returns ``(n,)`` complex.
+    """
+    F = monad.eval_map(np.asarray(Z))  # (n, r_C, r_B)
+    piv = np.asarray(piv, dtype=int)
+    free = np.asarray(free, dtype=int)
+    n = len(F)
+    idx = np.arange(n)
+    Fp = F[idx[:, None, None], np.arange(monad.r_C)[None, :, None], piv[:, None, :]]  # (n, r_C, r_C)
+    det = np.linalg.det(Fp) if monad.r_C > 1 else Fp[:, 0, 0]
+    order = np.concatenate([free, piv], axis=1)  # (n, r_B)
+    # sign of the permutation "order" (inversion count, vectorized over points)
+    sgn = np.ones(n)
+    perm = order.copy()
+    for i in range(monad.r_B):
+        for k in range(i + 1, monad.r_B):
+            sgn = np.where(perm[:, i] > perm[:, k], -sgn, sgn)
+    return sgn / det
 
 
 def monad_representatives(
@@ -505,6 +543,7 @@ def monad_representatives(
             nu0=np.zeros((n, 3, r, 0), dtype=np.complex128),
             piv=piv_np,
             free=free_np,
+            fiber_volume=monad_fiber_volume(monad, Z, piv_np, free_np),
             h1_coker=0,
             coker_data=coker_data,
         )
@@ -609,6 +648,7 @@ def monad_representatives(
         nu0=nu0,
         piv=piv_np,
         free=free_np,
+        fiber_volume=monad_fiber_volume(monad, Z, piv_np, free_np),
         h1_coker=coker_data["h1_coker"],
         coker_data=coker_data,
     )

@@ -389,3 +389,20 @@ def bicubic_z3(seed: int = 0) -> tuple[CICY, DiscreteSymmetry]:
     sym = DiscreteSymmetry("Z3_bicubic", [g], ambient=[2, 2])
     cy = equivariant_cicy("Bicubic/Z3", [2, 2], [[3, 3]], sym, seed=seed)
     return cy, sym
+
+
+def bicubic_z3xz3(seed: int = 0) -> tuple[CICY, DiscreteSymmetry]:
+    """Free ``Z_3 x Z_3`` quotient of the bicubic (``|Gamma| = 9``, ``chi = -18``).
+
+    Generators ``g_1: (x_k, y_k) -> (x_{k+1}, y_{k+1})`` and ``g_2: (x_k, y_k) -> (w^k x_k, w^{-k} y_k)``
+    (``w = exp(2 pi i / 3)``). On the coordinates they generate a Heisenberg group of order 27 whose centre
+    ``diag(w, w^-1)`` acts trivially on ``O(a, b)`` sections with ``a = b mod 3``; ``O(1, 0)^3`` and
+    ``O(0, 1)^3`` carry the coordinate representations (see :mod:`calabio.bundles.equivariant`).
+    """
+    w = np.exp(2j * np.pi / 3.0)
+    perm = np.roll(np.eye(3, dtype=complex), 1, axis=0)  # x_k -> x_{k+1} on row vectors Z @ M.T
+    g1 = np.kron(np.eye(2, dtype=complex), perm)
+    g2 = np.diag([1.0, w, w**2, 1.0, w**-1, w**-2]).astype(complex)
+    sym = DiscreteSymmetry("Z3xZ3_bicubic", [g1, g2], ambient=[2, 2])
+    cy = equivariant_cicy("Bicubic/(Z3xZ3)", [2, 2], [[3, 3]], sym, seed=seed)
+    return cy, sym

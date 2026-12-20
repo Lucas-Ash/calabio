@@ -203,8 +203,9 @@ def main() -> None:
 
     perm = np.random.default_rng(args.seed + 1).permutation(n)
     blocks = np.array_split(perm, args.blocks)
-    lam_mc = nonabelian_holomorphic_yukawa(geo1, [nu0] * 3)
-    lam_mc_jk = [nonabelian_holomorphic_yukawa(geo1, [nu0] * 3, sel=np.concatenate([b for j, b in enumerate(blocks) if j != k])) for k in range(args.blocks)]
+    vol_V = rep["fiber_volume"]  # holomorphic volume form of V in the kernel frame (makes eps a global form)
+    lam_mc = nonabelian_holomorphic_yukawa(geo1, [nu0] * 3, fiber_volume=vol_V)
+    lam_mc_jk = [nonabelian_holomorphic_yukawa(geo1, [nu0] * 3, sel=np.concatenate([b for j, b in enumerate(blocks) if j != k]), fiber_volume=vol_V) for k in range(args.blocks)]
     cal = calibrate_residue_yukawa(lam_mc, lam, lam_mc_jk)
     log(t0, f"Monte Carlo vs residue: kappa = {cal['kappa']:.3g} +- {cal.get('kappa_se', float('nan')):.3g} (significance {cal.get('significance', float('nan')):.2f})")
     # overall normalization is conventional: scale lambda so that the flattening's top singular value

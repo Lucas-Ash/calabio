@@ -41,12 +41,14 @@ __all__ = [
     "DWORK_CHI",
     "DWORK_C2J",
     "DWORK_KAPPA",
+    "HYPERGEOMETRIC_MODELS",
     "dwork_conifold_monodromy",
     "dwork_kahler_potential",
     "dwork_periods",
     "dwork_wp_curvature",
     "dwork_wp_distance",
     "dwork_wp_metric",
+    "hypergeometric_gv_invariants",
     "integral_periods",
     "kahler_metric_matrix",
 ]
@@ -308,3 +310,118 @@ def dwork_conifold_monodromy(radius: float = 0.05) -> dict[str, Any]:
     f0 = np.array([_ZETA3 * DWORK_CHI / _TWO_PI_I**3, DWORK_C2J / 24.0, 0.0, DWORK_KAPPA])
     lam = np.vdot(u, f0) / np.vdot(u, u)
     return dict(T=T, N_singular_values=s, vanishing_coeffs=lam * u, F0_coeffs=f0, rel_mismatch=float(np.linalg.norm(lam * u - f0) / np.linalg.norm(f0)))
+
+
+# ----------------------------------------------------------------------------
+# Genus-0 Gopakumar-Vafa invariants from the B-model (exact rational series)
+# ----------------------------------------------------------------------------
+
+#: One-parameter hypergeometric models: (degree d, weights w_i, triple intersection kappa).
+HYPERGEOMETRIC_MODELS: dict[str, tuple[int, tuple[int, ...], int]] = {
+    "quintic": (5, (1, 1, 1, 1, 1), 5),
+    "sextic": (6, (1, 1, 1, 1, 2), 3),
+    "octic": (8, (1, 1, 1, 1, 4), 2),
+    "decantic": (10, (1, 1, 1, 2, 5), 1),
+}
+
+
+def _ser_mul(a: list[Any], b: list[Any], n: int) -> list[Any]:
+    from fractions import Fraction
+
+    out = [Fraction(0)] * n
+    for i, ai in enumerate(a[:n]):
+        if ai:
+            for j, bj in enumerate(b[: n - i]):
+                out[i + j] += ai * bj
+    return out
+
+
+def _ser_inv(a: list[Any], n: int) -> list[Any]:
+    from fractions import Fraction
+
+    out = [Fraction(0)] * n
+    out[0] = Fraction(1) / a[0]
+    for k in range(1, n):
+        out[k] = -sum((a[j] * out[k - j] for j in range(1, min(k, len(a) - 1) + 1)), Fraction(0)) / a[0]
+    return out
+
+
+def _ser_exp(a: list[Any], n: int) -> list[Any]:
+    """exp of a series with ``a[0] = 0`` (``f' = a' f``)."""
+    from fractions import Fraction
+
+    out = [Fraction(0)] * n
+    out[0] = Fraction(1)
+    for k in range(1, n):
+        out[k] = sum((j * a[j] * out[k - j] for j in range(1, min(k, len(a) - 1) + 1)), Fraction(0)) / k
+    return out
+
+
+def _ser_compose(a: list[Any], z: list[Any], n: int) -> list[Any]:
+    """``a(z(q))`` for ``z[0] = 0``."""
+    from fractions import Fraction
+
+    out = [Fraction(0)] * n
+    p = [Fraction(1)] + [Fraction(0)] * (n - 1)
+    for ak in a[:n]:
+        if ak:
+            out = [o + ak * pk for o, pk in zip(out, p)]
+        p = _ser_mul(p, z, n)
+    return out
+
+
+def hypergeometric_gv_invariants(model: str | tuple[int, tuple[int, ...], int] = "quintic", max_degree: int = 5) -> dict[str, Any]:
+    """Genus-0 Gopakumar-Vafa invariants ``n_d`` of a one-parameter hypergeometric CY from its mirror.
+
+    Exact rational arithmetic: with ``varpi_0 = sum_n c_n z^n``, ``c_n = (dn)! / prod_i (w_i n)!`` and
+    ``varpi_1 = varpi_0 log z + sum_n c_n (d H_{dn} - sum_i w_i H_{w_i n}) z^n``, the mirror map is
+    ``q = exp(varpi_1 / varpi_0)`` and the A-model Yukawa coupling is
+
+        ``Y(q) = kappa / ((1 - mu z) varpi_0^2) * (q dz/dq / z)^3 = kappa + sum_d n_d d^3 q^d / (1 - q^d)``,
+
+    ``mu = d^d / prod_i w_i^{w_i}``. Returns the integer invariants (non-integrality would signal an
+    error in the periods), the Yukawa coefficients and the model data.
+    """
+    from fractions import Fraction
+    from math import factorial, prod
+
+    d, weights, kappa = HYPERGEOMETRIC_MODELS[model] if isinstance(model, str) else model
+    if sum(weights) != d:
+        raise ValueError("Calabi-Yau condition requires sum(weights) == degree")
+    n = max_degree + 1
+
+    def H(m: int) -> Fraction:
+        return sum((Fraction(1, k) for k in range(1, m + 1)), Fraction(0))
+
+    c = [Fraction(factorial(d * k), prod(factorial(w * k) for w in weights)) for k in range(n)]
+    s = [c[k] * (d * H(d * k) - sum((w * H(w * k) for w in weights), Fraction(0))) for k in range(n)]
+    mu = Fraction(d**d, prod(w**w for w in weights))
+    # q = z * E(z), E = exp(S / w0)
+    ratio = _ser_mul(s, _ser_inv(c, n), n)
+    E = _ser_exp(ratio, n)
+    # invert q = z E(z): z = q F(q), iterate z <- q / E(z)
+    zq = [Fraction(0), Fraction(1)] + [Fraction(0)] * (n - 2)
+    Einv = _ser_inv(E, n)
+    for _ in range(n):
+        zq = [Fraction(0)] + _ser_compose(Einv, zq, n)[: n - 1]
+    # theta_z log q = 1 + theta_z (S / w0); (q dz/dq)/z = 1 / theta_z log q
+    th = [Fraction(1)] + [k * ratio[k] for k in range(1, n)]
+    yz = _ser_mul(_ser_mul(_ser_inv(_ser_mul(c, c, n), n), _ser_inv([Fraction(1), -mu], n), n), _ser_inv(_ser_mul(_ser_mul(th, th, n), th, n), n), n)
+    yz = [kappa * v for v in yz]
+    yq = _ser_compose(yz, zq, n)
+    # a_k = sum_{m | k} n_m m^3  (expand q^m/(1-q^m))
+    nd: dict[int, Fraction] = {}
+    for k in range(1, n):
+        acc = sum((nd[m] * m**3 for m in nd if k % m == 0), Fraction(0))
+        nd[k] = (yq[k] - acc) / k**3
+    integral = all(v.denominator == 1 for v in nd.values())
+    return dict(
+        model=model if isinstance(model, str) else "custom",
+        degree=d,
+        weights=list(weights),
+        kappa=kappa,
+        mu=int(mu) if mu.denominator == 1 else float(mu),
+        yukawa_q_coefficients=[int(v) if v.denominator == 1 else float(v) for v in yq],
+        gv=[int(nd[k]) if nd[k].denominator == 1 else float(nd[k]) for k in range(1, n)],
+        integral=integral,
+    )

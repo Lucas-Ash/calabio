@@ -472,8 +472,8 @@ def test_phase6_visual_qa_cohomology_harmonic_and_nonabelian_yukawas():
     # Verify non-abelian 27^3 total symmetry & cohomology invariance error budget!
     monad_budget = yukawa_error_budget(
         geo_q.n,
-        lambda s: nonabelian_holomorphic_yukawa(geo_q, [nu_m_amb] * 3, contraction="eps3", sel=s),
-        lambda s: nonabelian_holomorphic_yukawa(geo_q, [nu_m_harm] * 3, contraction="eps3", sel=s),
+        lambda s: nonabelian_holomorphic_yukawa(geo_q, [nu_m_amb] * 3, contraction="eps3", sel=s, fiber_volume=rep_m["fiber_volume"]),
+        lambda s: nonabelian_holomorphic_yukawa(geo_q, [nu_m_harm] * 3, contraction="eps3", sel=s, fiber_volume=rep_m["fiber_volume"]),
         lambda s: [nonabelian_field_metric(geo_q, nu_m_harm, H_m_ref, sel=s)] * 3,
         n_blocks=10,
         seed=0,

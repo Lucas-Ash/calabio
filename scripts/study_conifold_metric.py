@@ -181,7 +181,7 @@ def main() -> None:
             args.save_models.mkdir(parents=True, exist_ok=True)
             torch.save(model.state_dict(), args.save_models / f"conifold_psi{psi}.pt")
 
-    x = np.array([r["one_minus_psi"] for r in records])
+    x = np.abs(np.array([r["one_minus_psi"] for r in records]))  # |1 - psi|: either side of the conifold
     summary = dict(config=vars(args) | {"out": str(args.out), "save_models": str(args.save_models)}, records=records)
     if len(records) >= 2:
         sl_fs = _fit_slope(x, np.array([r["rm_tip_fs"] for r in records]))

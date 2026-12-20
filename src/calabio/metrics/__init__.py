@@ -72,12 +72,14 @@ from .neural import (
 )
 from .optimal_algebraic import algebraic_metric_fn, fit_optimal_algebraic_metric
 from .periods import (
+    HYPERGEOMETRIC_MODELS,
     dwork_conifold_monodromy,
     dwork_kahler_potential,
     dwork_periods,
     dwork_wp_curvature,
     dwork_wp_distance,
     dwork_wp_metric,
+    hypergeometric_gv_invariants,
 )
 from .optimizer import diagnostics, export_metric, optimize
 from .trainer import (
@@ -102,6 +104,8 @@ from .conifold import (
 # it depends on ``calabio.operators``, which itself imports this package.
 
 __all__ = [
+    "HYPERGEOMETRIC_MODELS",
+    "hypergeometric_gv_invariants",
     "dwork_conifold_monodromy",
     "dwork_kahler_potential",
     "dwork_periods",

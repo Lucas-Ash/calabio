@@ -108,7 +108,66 @@ All notable changes to `calabio` are recorded here. The format follows
   representatives, with jackknife errors.
 - `scripts/plot_sdc_and_hierarchies.py` and `docs/reports/sdc_and_mass_hierarchies_report.md`.
 
+- `calabio.metrics.periods.hypergeometric_gv_invariants` (and `HYPERGEOMETRIC_MODELS`): genus-0
+  Gopakumar–Vafa invariants of the one-parameter hypersurfaces (quintic, sextic, octic, decantic)
+  from the B-model Yukawa coupling in exact rational arithmetic. It reproduces
+  $2875, 609250, 317206375, \dots$ and all 40 invariants to degree 10 are integers. The exact Dwork
+  periods match the classical prepotential plus the instanton sum to $10^{-11}$ at $\psi = 1.5$.
+- `calabio.geometry.local_charts`: pieces for importance sampling on CICY hypersurfaces with exact
+  densities.
+  - `HypersurfaceGraphChart`: $X$ as a holomorphic graph over a tangent plane, with exact inverse,
+    sheet test and Jacobian to the sampler's coordinates.
+  - `MultiScaleGaussian`: truncated complex Gaussians with geometric widths.
+  - `sampler_density`: the Crofton density `Drho` at arbitrary points.
+  - `chart_density` and `COORDINATE_MEASURE` $= 3!/\pi^3$: the sampler's coordinate measure,
+    verified against hit rates.
+- `scripts/validate_monad_residue_yukawa.py` rewritten as a mixture importance sampler: uniform
+  Crofton points plus multi-scale clouds around the projections onto $X$ of the zeros of the
+  monad map, with adaptive allocation. The Monte Carlo $27^3$ tensor now reproduces the exact
+  residue couplings (QA-25 a–b); before, it was consistent with noise.
+- `scripts/scan_monad_holomorphic_hierarchies.py`: a holomorphic-only hierarchy scan over complex
+  structures and monad maps (bicubic and quintic $SU(3)$ monads) with exact couplings, zero
+  distances and residue concentration (QA-25 c–e).
+- `scripts/study_hierarchy_hym_robustness.py`: hierarchy ratios as the amortized HYM metric is
+  trained further, with jackknife errors (QA-25 f).
+- `scripts/study_conifold_sphere_volume.py`: special-Lagrangian calibration of the real vanishing
+  $S^3$ of the Dwork quintic for $\psi > 1$.
+  - $|5\psi\int_{S^3}\Omega| / |F_0| = (2\pi)^3/5^3$ to $10^{-7}$.
+  - It compares $\mathrm{Vol}_g(S^3)$ with the calibration bound for the Fubini–Study and the learned
+    metrics (QA-26).
+- `calabio.bundles.equivariant`: three-family positive monads on free quotients.
+  - `positive_monad_search`: topological search with the anomaly bound and index $-3|\Gamma|$.
+  - `LinearGroup`: linear (e.g. Heisenberg) lifts of projective actions, with characters.
+  - `section_action`, `equivariant_monad` (Reynolds-averaged maps), `invariant_monad_cohomology`
+    (exact per-character $H^1(X, V)$) and `monad_surjectivity`.
+- `calabio.geometry.quotients.bicubic_z3xz3`: the free $\mathbb{Z}_3\times\mathbb{Z}_3$ quotient of the
+  bicubic ($\chi = -18$).
+- `scripts/study_three_family_monad.py`: an $SU(4)$ monad
+  $0\to V\to\mathcal{O}(1,0)^3\oplus\mathcal{O}(0,1)^3\to\mathcal{O}(1,1)\oplus\mathcal{O}(2,2)\to0$ on
+  Bicubic/$(\mathbb{Z}_3\times\mathbb{Z}_3)$, giving three $\mathbf{16}$ families of $SO(10)$ and no
+  anti-families. It checks the free action, that $V$ is a bundle, $h^0(V) = 0$, $h^1 = 3$ in each of
+  the 9 characters, $\Gamma$-invariant representatives to $10^{-14}$, and the family metric (QA-27).
+- `section_bases=` option of the monad cokernel construction, to restrict $H^0(B)$ and $H^0(C)$ to
+  subspaces such as isotypic components.
+- `scripts/plot_validation_and_three_family.py` (QA-25, QA-26, QA-27),
+  `tests/test_script_smoke.py` (slow tier: every study script in `--quick` mode), and
+  `docs/reports/caveats_followup_report.md`.
+
 ### Fixed
+- **Monad $27^3$ Monte-Carlo integrand was not a global form.** `representatives` express
+  $\nu\in H^1(X,V)$ in a pointwise kernel frame ($K_{\text{free}} = 1$) whose pivots change from
+  point to point. The $\epsilon$-contraction $\epsilon_{abc}\nu^a\nu^b\nu^c$ also needs the
+  holomorphic volume form of $V$ in that frame, $\Omega_V = \operatorname{sign}(\text{free},
+  \text{piv})/\det f_{:,\text{piv}}$, now returned as `fiber_volume` (`monad_fiber_volume`) and
+  accepted by `nonabelian_holomorphic_yukawa(..., fiber_volume=)`.
+  - Without it, the pointwise density changed by up to 196% under a pivot change; with it, it
+    agrees to $10^{-14}$, including for $r_C = 2$.
+  - The exact residue couplings were not affected.
+  - The Phase-6 test and the Monte-Carlo cross-check of `study_monad_mass_hierarchies.py` now pass
+    the volume form.
+- `physical_yukawa` and `monad_residue_yukawa` contracted with a single four-operand `einsum`
+  ($O(h^6)$). They now contract sequentially: about 200 s down to under 1 s for the quintic
+  monad ($h = 50$).
 - Toric Monte-Carlo volume bias on non-unimodular Kreuzer–Skarke models. `make_toric_points`
   found the roots of each sampled $\mathbb{CP}^4$ line from companion-matrix eigenvalues
   alone, which is too inaccurate on the degree-18/24 charts of $\mathbb{P}_{11169}[18]$ and
@@ -125,6 +184,14 @@ All notable changes to `calabio` are recorded here. The format follows
   are correlated.
 
 ### Tests
+- `tests/test_periods_residue_yukawa_hierarchies.py`: GV invariants of four hypersurfaces, the
+  instanton expansion of the exact prepotential, and pivot independence of the $\epsilon$-density
+  with `fiber_volume` (bicubic and an $r_C = 2$ monad).
+- `tests/test_local_charts.py`: sampler density, chart round trip and sheet test, the Jacobian
+  against finite differences, Gaussian normalization, and (slow) the coordinate-measure constant.
+- `tests/test_three_family_equivariant.py`: index spectra, the Heisenberg lift and free action,
+  equivariance of the map, $3$ modes per character, and $\Gamma$-invariance of the representatives.
+- `tests/test_script_smoke.py` (slow): all study scripts in `--quick` mode.
 - `tests/test_periods_residue_yukawa_hierarchies.py` (10 tests): the LCS limit of the exact periods, series/ODE agreement, conifold monodromy and the vanishing of $F_0$, the WP log coefficient, curvature signs, exactness of the residue Yukawa against point residues, rejection of unsupported bundles, and the Higgs spectra and optimizer.
 - `tests/test_conifold_and_amortized_nonabelian.py`: Fubini–Study $\mathbb{CP}^3$ curvature, the Dwork nodes, throat feature jets and invariance, the tip scalings, and the exact structure of the conditional non-abelian model. The two training tests are marked `slow`.
 - `test_toric_line_roots_lie_on_hypersurface_before_polish`: unpolished roots on the
